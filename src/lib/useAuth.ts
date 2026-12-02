@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiGet } from "@/lib/api";
+import { API_BASE } from "@/lib/api";
 
 const AUTH_CHANNEL = "konfirm-auth";
 const LOGOUT_STORAGE_KEY = "konfirm-auth-logout";
@@ -41,6 +41,11 @@ interface UseRequireAuthOptions<T> {
   select?: (body: unknown) => T;
 }
 
+/** The auth check failed for a non-auth reason (network error, 5xx, or a
+ * 200 with an unusable body) — retryable via `retry()`. A real 401 still
+ * redirects to login and never sets this. */
+export type AuthFailureKind = "unavailable";
+
 interface UseRequireAuthResult<T> {
   resolved: boolean;
   data: T | null;
@@ -62,24 +67,6 @@ export function useRequireAuth<T = unknown>({
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<AuthFailureKind | null>(null);
   const [retryToken, setRetryToken] = useState(0);
-  const prevSkipRef = useRef(Boolean(skip));
-
-  // Callers pass `selec
-  retry: () => void;
-}
-
-export function useRequireAuth<T = unknown>({
-  meEndpoint,
-  loginPath,
-  skip = false,
-  select,
-}: UseRequireAuthOptions<T>): UseRequireAuthResult<T> {
-  const router = useRouter();
-  const [resolved, setResolved] = useState(false);
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState(false);
-  const [retryToken, setRetryToken] = useState(0);
-  const prevSkipRef = useRef(Boolean(skip));
   // Callers pass `select` as a fresh inline arrow on every render, so it is
   // intentionally excluded from the effect's dependency array (re-running the
   // auth check on every render would be wasteful). Reading it through a ref
@@ -111,8 +98,8 @@ export function useRequireAuth<T = unknown>({
             router.push(loginPath);
             return;
           }
-          setData(select ? select(body) : (body as T));
-          setError(false);
+          setData(selectRef.current ? selectRef.current(body) : (body as T));
+          setError(null);
           setResolved(true);
         } catch {
           // Any other unexpected failure (network error, select() throwing)
@@ -121,7 +108,7 @@ export function useRequireAuth<T = unknown>({
           // backend may simply be unreachable rather than the session being
           // invalid.
           if (cancelled) return;
-          setError(true);
+          setError("unavailable");
           setResolved(false);
         }
       })();
@@ -145,48 +132,22 @@ export function useRequireAuth<T = unknown>({
 
     return () => {
       cancelled = true;
+      window.removeEventListener("pageshow", onPageShow);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skip, meEndpoint, loginPath, retryToken]);
 
   function retry() {
     if (skip) return;
-    setError(false);
+    setError(null);
     setResolved(false);
     setRetryToken((n) => n + 1);
   }
-
-  return { resolved, data, error, retry };
-}
-
-    return () => {
-      cancelled = true;
-    };
-  }, [meEndpoint, loginPath, skip, select, router]);
 
   // Cross-tab logout sync: redirect this tab to login as soon as any other
   // tab for the same session logs out.
   useEffect(() => {
     if (skip) return;
-
-    function handleLogoutSignal() {
-      router.replace(loginPath);
-    }
-
-    let channel: BroadcastChannel | null = null;
-    try {
-      if (typeof BroadcastChannel !== "undefined") {
-        channel = new BroadcastChannel(AUTH_CHANNEL);
-        channel.onmessage = (event: MessageEvent) => {
-          if (event.data === "logout") handleLogoutSignal();
-        };
-      }
-    } catch {
-      channel = null;
-    }
-
-    function handleStorage(event: StorageEvent) {
-      if (event.key === LOGO
 
     function handleLogoutSignal() {
       router.replace(loginPath);

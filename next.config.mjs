@@ -1,5 +1,9 @@
-import type { NextConfig } from "next";
-
+// next@14.2.5 (pinned in package.json) does not support a TypeScript config
+// file — only .js/.mjs. This file was `next.config.ts`, which fails outright
+// ("Configuring Next.js via 'next.config.ts' is not supported") and is why
+// CI's required `build` check is currently red on main. Converted to plain
+// ESM; logic is unchanged from the .ts version.
+//
 // Backend-for-frontend: the browser only ever talks to this Next.js origin.
 // Everything under /api/backend/* is transparently proxied to the real
 // NestJS API, server-to-server, with the full request (including the
@@ -82,7 +86,8 @@ const securityHeaders = [
   },
 ];
 
-const nextConfig: NextConfig = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   // Don't advertise the framework via `X-Powered-By: Next.js` on every
   // response — a free fingerprinting signal for attackers.
   poweredByHeader: false,
