@@ -2,18 +2,23 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/api';
+import { apiGet, apiPost } from '@/lib/api';
 import { formatAmount } from '@/lib/format';
 
-interface PaymentLink {
+// Shape returned by GET /links/mine (see links.service.ts's listForMerchant
+// query) — snake_case, amount_usdc as a string, no `url` (built client-side
+// below, same as new/page.tsx does right after creating a link).
+interface LinkRecord {
   id: string;
-  url: string;
-  amount: number;
-  asset_code: string;
+  amount_usdc: string | null;
+  currency: string | null;
   description: string | null;
   active: boolean;
-  createdAt: string;
+  created_at: string;
+  use_count: number;
 }
+
+type PaymentLink = LinkRecord & { url: string };
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -33,15 +38,15 @@ export default function LinksPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/links', {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-      });
+      const res = await apiGet<LinkRecord[]>('/links/mine');
       if (!res.ok) {
         throw new Error(`Failed to load links (${res.status})`);
       }
-      const data = await res.json();
-      const items: PaymentLink[] = Array.isArray(data) ? data : data.links ?? [];
+      const origin = window.location.origin;
+      const items: PaymentLink[] = (res.data ?? []).map((link) => ({
+        ...link,
+        url: `${origin}/pay/${link.id}`,
+      }));
       setLinks(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load links');
@@ -90,11 +95,7 @@ export default function LinksPage() {
       setDeactivatingId(link.id);
       setError(null);
       try {
-        const res = await apiFetch(`/links/${encodeURIComponent(link.id)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ active: false }),
-        });
+        const res = await apiPost(`/links/${encodeURIComponent(link.id)}/deactivate`);
         if (!res.ok) {
           throw new Error(`Failed to deactivate link (${res.status})`);
         }
@@ -146,10 +147,10 @@ export default function LinksPage() {
             <li key={link.id} className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12 }}>
                 <div className="desc">
-                  <div className="amount" style={{ fontSize: 16 }}>{formatAmount(link.amount, link.asset_code)}</div>
+                  <div className="amount" style={{ fontSize: 16 }}>{formatAmount(link.amount_usdc ?? 0, link.currency ?? "")}</div>
                   {link.description && <div>{link.description}</div>}
                   <div className="from">
-                    Created {formatDate(link.createdAt)}
+                    Created {formatDate(link.created_at)}
                     {!link.active && (
                       <span className="status-pill inactive" style={{ marginLeft: 8 }}>
                         Inactive
