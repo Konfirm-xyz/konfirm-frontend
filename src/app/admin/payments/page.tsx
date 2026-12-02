@@ -242,4 +242,35 @@ export default function AdminPaymentsPage() {
                     <td>{formatDate(p.created_at)}</td>
                     <td>
                       <select
-                        aria-label="Payment st
+                        aria-label="Payment status"
+                        value={p.status}
+                        disabled={pendingId === p.id}
+                        onChange={(e) => changeStatus(p, e.target.value as PaymentStatus)}
+                      >
+                        {STATUS_OPTIONS.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!loading && payments.length > 0 && (total !== null ? payments.length < total : payments.length % PAGE_SIZE === 0) && (
+          <div style={{ marginTop: "1rem" }}>
+            <button type="button" className="btn btn-ghost" disabled={loadingMore} onClick={loadMore}>
+              {loadingMore ? "Loading…" : "Load more"}
+            </button>
+          </div>
+        )}
+
+        {error && <div className="form-error" role="alert">{error}</div>}
+      </div>
+    </div>
+  );
+}
