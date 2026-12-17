@@ -4,7 +4,16 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      disallow: ["/admin", "/api", "/pay"],
+      disallow: [
+        "/admin",
+        "/api",
+        "/pay",
+        "/activity",
+        "/new",
+        "/cashout",
+        "/links",
+        "/referrals",
+      ],
     },
   };
 }
