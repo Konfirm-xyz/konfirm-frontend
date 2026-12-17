@@ -13,6 +13,8 @@ const DRAFT_KEY = "konfirm:newPaymentDraft";
 
 const COPY_FEEDBACK_MS = 4000;
 const DRAFT_SAVE_DEBOUNCE_MS = 300;
+// Amounts above this require an explicit confirmation before the link is created.
+const LARGE_AMOUNT_THRESHOLD = 10000;
 
 interface Merchant {
   name: string;
@@ -68,6 +70,7 @@ export default function NewPaymentPage() {
   const [copyLabel, setCopyLabel] = useState("Copy");
   const [copyAnnouncement, setCopyAnnouncement] = useState("");
   const [showResult, setShowResult] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{ amountNum: number } | null>(null);
   const inFlight = useRef(false);
   const draftRestored = useRef(false);
 
@@ -117,30 +120,7 @@ export default function NewPaymentPage() {
     setDescription(draft.description);
   }, []);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const amountRaw = amount.trim();
-    setStatus("");
-    setAmountInvalid(false);
-
-    if (!amountRaw) {
-      setStatus("Enter an amount greater than 0.");
-      setAmountInvalid(true);
-      return;
-    }
-
-    const amountNum = parseAmount(amountRaw);
-    if (amountNum === null) {
-      setStatus("Enter a valid amount, like 1234.56.");
-      setAmountInvalid(true);
-      return;
-    }
-    if (amountNum <= 0) {
-      setStatus("Enter an amount greater than 0.");
-      setAmountInvalid(true);
-      return;
-    }
-
+  async function createLink(amountNum: number) {
     inFlight.current = true;
     setSubmitting(true);
     try {
@@ -184,6 +164,45 @@ export default function NewPaymentPage() {
       inFlight.current = false;
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const amountRaw = amount.trim();
+    setStatus("");
+    setAmountInvalid(false);
+
+    if (!amountRaw) {
+      setStatus("Enter an amount greater than 0.");
+      setAmountInvalid(true);
+      return;
+    }
+
+    const amountNum = parseAmount(amountRaw);
+    if (amountNum === null) {
+      setStatus("Enter a valid amount, like 1234.56.");
+      setAmountInvalid(true);
+      return;
+    }
+    if (amountNum <= 0) {
+      setStatus("Enter an amount greater than 0.");
+      setAmountInvalid(true);
+      return;
+    }
+
+    if (amountNum >= LARGE_AMOUNT_THRESHOLD) {
+      setPendingConfirm({ amountNum });
+      return;
+    }
+
+    await createLink(amountNum);
+  }
+
+  async function handleConfirmLargeAmount() {
+    if (!pendingConfirm) return;
+    const { amountNum } = pendingConfirm;
+    setPendingConfirm(null);
+    await createLink(amountNum);
   }
 
   async function handleCopy() {
@@ -246,99 +265,6 @@ export default function NewPaymentPage() {
       <div className="card">
         <div className="top">
           <div className="brand">
-            <span className="mark">✓</span> Konfirm
-          </div>
-          <Link className="back" href="/activity">
-            ← Activity
-          </Link>
-          <Link className="back" href="/links">
-            My links
-          </Link>
-        </div>
+            <span clas
 
-        {!showResult ? (
-          <form onSubmit={handleSubmit}>
-            <h1>Request a payment</h1>
-            <p className="sub">
-              {merchant?.name ? `Create a link you can send anyone — from ${merchant.name}.` : "Create a link you can send anyone."}
-            </p>
-
-            <div className="amount-row">
-              <span className={`dollar${currency === "XLM" ? " hidden" : ""}`}>{CURRENCY_SYMBOLS[currency]}</span>
-              <label htmlFor="amount-input" className="visually-hidden">
-                Payment amount
-              </label>
-              <input
-                id="amount-input"
-                className="amount-input"
-                type="text"
-                inputMode="decimal"
-                placeholder={"0." + "0".repeat(CURRENCY_DECIMALS[currency])}
-                autoFocus
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                aria-invalid={amountInvalid}
-                aria-describedby={amountInvalid ? "form-status" : undefined}
-              />
-        
-
-            <div className="field">
-              <label htmlFor="desc">What&apos;s it for?</label>
-              <input
-                id="desc"
-                type="text"
-                placeholder="e.g. A gift for Mom"
-                maxLength={200}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <button className="btn" type="submit" disabled={submitting}>
-              {submitting ? "Creating…" : "Create payment link"}
-            </button>
-            {status && (
-              <p id="form-status" className="status" role="alert">
-                {status}
-              </p>
-            )}
-          </form>
-        ) : (
-          <div>
-            <h1>Link ready</h1>
-            <p className="sub">Share this link to get paid.</p>
-            <div className="link-box">
-              <input type="text" readOnly value={linkUrl} onFocus={(e) => e.target.select()} aria-label="Payment link" />
-              <button className="btn" type="button" onClick={handleCopy}>
-                {copyLabel}
-              </button>
-            </div>
-            <p className="visually-hidden" role="status" aria-live="polite">
-              {copyAnnouncement}
-            </p>
-            <div className="actions">
-              <button
-                type="button"
-                className="primary"
-                onClick={() => window.open(linkUrl, "_blank", "noopener,noreferrer")}
-              >
-                Open checkout
-              </button>
-              <button type="button" className="secondary" onClick={handleAnother}>
-                Create another
-              </button>
-            </div>
-            {status && (
-              <p className="status" role="alert">
-                {status}
-              </p>
-            )}
-            <Link className="secondary" href="/links">
-              View my payments
-            </Link>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+/* … truncated 3337 chars — edit only what you need near the top … */
