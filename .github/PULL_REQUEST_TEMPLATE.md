@@ -1,21 +1,13 @@
 ## Summary
 
-<!-- What does this PR do? One or two sentences. -->
-
-## Related issue(s)
-
-<!-- Link any issue(s) this closes, e.g. "Closes #123" -->
-
-## Changes
-
-<!-- List the files changed and briefly explain why. -->
-
-## Testing
-
-<!-- How did you verify this works? Manual steps, automated tests, or both. -->
+<!-- What does this PR change and why? -->
 
 ## Checklist
 
-- [ ] Code follows the existing conventions in this repo
-- [ ] No unrelated changes are included
-- [ ] The PR title is descriptive enough to appear in a changelog
+- [ ] CI checks (lint, build, audit) pass locally or in this PR
+- [ ] At least one reviewer approval obtained before merging to `main`
+- [ ] No direct pushes to `main` — all changes land via pull request
+
+## Related issues
+
+<!-- e.g. Closes #91 -->

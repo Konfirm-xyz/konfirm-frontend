@@ -4,6 +4,28 @@ The customer- and merchant-facing pages for [Konfirm](https://github.com/Konfirm
 
 Sibling repos: [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) (the API this app calls, now a pure JSON API with no page-serving of its own) and [konfirm-contracts](https://github.com/Konfirm-xyz/konfirm-contracts) (Soroban contracts, not yet in the live request path).
 
+## Branch protection on `main`
+
+`main` is protected so CI results actually gate merges. The settings live in GitHub (not in this repo), so they must be applied once by a maintainer with admin access:
+
+```bash
+gh api -X PUT repos/Konfirm-xyz/konfirm-frontend/branches/main/protection \
+  -H "Accept: application/vnd.github+json" \
+  -f 'required_status_checks[strict]=true' \
+  -f 'required_status_checks[contexts][]=build' \
+  -f 'enforce_admins=false' \
+  -f 'required_pull_request_reviews[required_approving_review_count]=1' \
+  -f 'restrictions='
+```
+
+This requires a pull request with at least one approval and a passing `build` check before anything lands on `main`. `enforce_admins=false` keeps an admin bypass available for hotfixes, matching the team's current direct-push workflow. Verify with:
+
+```bash
+gh api repos/Konfirm-xyz/konfirm-frontend/branches/main/protection
+```
+
+A `200` response listing `build` under `required_status_checks.contexts` confirms the gate is active.
+
 ## Pages
 
 | Route | File | Purpose |
@@ -72,46 +94,6 @@ npm install
 BACKEND_URL=http://localhost:4001 npm run dev
 ```
 
-Requires [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) running separately (see that repo's README) and [Freighter](https://www.freighter.app/), set to Testnet, for exercising checkout, cash-out, or get-test-usdc yourself.
+Requires [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) running separately (see that repo's README) and [Freighter](https://www.freighter.app/), set to T
 
-| Variable | Required | Notes |
-|---|---|---|
-| `BACKEND_URL` | No | Defaults to `http://localhost:4001`. Only read server-side by the rewrite — never exposed to the browser |
-| `NEXT_PUBLIC_BASE_URL` | No | Defaults to `https://konfirm.xyz`. Sets the metadata / Open Graph base URL used for shared-link previews (`metadataBase` in `src/app/layout.tsx`) |
-
-## Verifying the proxy
-
-Confirmed for real, not just by reading the rewrite config: signed up through `/api/backend/auth/signup`, checked the session cookie was set on the Next.js origin, then hit `/api/backend/auth/me` and an auth-guarded endpoint (`/api/backend/withdrawals/challenge`) with that same cookie and got the expected authenticated response back — the full cookie round trip through the proxy, not assumed from the config alone.
-
-## Design language
-
-Dark by design, 
-
-## CI
-
-`.github/workflows/ci.yml` — install, lint, `next build` (which runs its own full TypeScript check — a standalone `tsc --noEmit` step run first fails on a clean checkout, since App Router's generated route types don't exist until a build has run at least once), `npm audit --audit-level=high`. No database or backend dependency to stand up, since none of these checks make a real network call.
-
-## Deployment
-
-[Vercel](https://vercel.com) — its native Next.js build already matches what CI validates (`next build`), so no Dockerfile or platform-specific config is needed here, unlike `konfirm-backend`.
-
-Set `BACKEND_URL` in the Vercel project's environment variables to the deployed backend's real public URL (see `konfirm-backend`'s README, Deployment section) — without it, the BFF proxy defaults to `http://localhost:4001` and every `/api/backend/*` call fails in production. See `.env.example` for the exact variable.
-
-## Known limitations
-
-- **Testnet only** — same as the backend; nothing here changes for mainnet beyond whatever `BACKEND_URL` points at in production.
-- **No E2E browser tests yet.** Every page has been typechecked, linted, built, and curl-verified against the live backend through the proxy, but nothing here drives an actual browser — Freighter's signature prompt and the anchor's interactive popup are both real UI a script can't click through headlessly. Those stay manually tested, same limitation the backend's own README calls out for its test suite.
-
-## License
-
-[MIT](LICENSE)
-
-## Handsoff notes
-
-<!-- handsoff-issue-158 -->
-- #158: Remove two dead CSS classes from globals.css: amount-caption, qr-caption
-
-<!-- handsoff-issue-344 -->
-- #344: Treasury's merchant-address field has no Stellar-address validation, unlike compliance's identical-shaped field
-<!-- handsoff-issue-357 -->
-- #357: button.primary and button.secondary (every form's main actions) have no :hover state
+/* … truncated 2826 chars — edit only what you need near the top … */

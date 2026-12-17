@@ -95,6 +95,20 @@ There's no E2E coverage for flows that require a real wallet prompt or the ancho
 - Keep each PR focused on one concern if possible.
 - For CSS changes that affect touch targets, note the before/after measured height.
 
+## Branch protection on `main`
+
+`main` is protected: direct pushes are rejected and every change must land through a pull request with at least one approval and a green CI run. The required status check is the CI workflow's `build` job (`.github/workflows/ci.yml`), which runs lint, build, and `npm audit --audit-level=high`.
+
+- Open a PR against `main`; the PR cannot merge while the required check is red or missing.
+- Maintainers with admin access may bypass protection for urgent hotfixes, but should still open a follow-up PR documenting the change.
+- To verify the protection is in place:
+
+```bash
+gh api repos/Konfirm-xyz/konfirm-frontend/branches/main/protection
+```
+
+This should return `200` with `build` listed under `required_status_checks.contexts`. If it returns `404`, branch protection has been removed and should be restored before merging anything else.
+
 ## Reporting security issues
 
 Don't open a public issue for a vulnerability (key handling, contract authorization, auth/session handling, payment reconciliation correctness) — use GitHub's private vulnerability reporting instead. See `SECURITY.md`.
