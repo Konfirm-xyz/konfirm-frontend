@@ -209,11 +209,6 @@ function ActivityContent() {
     const dateCutoff = dateFilter === "all" ? null : reference - Number(dateFilter) * 24 * 60 * 60 * 1000;
     return payments.filter((p) => {
       if (statusFilter !== "all" && p.status !== statusFilter) return false;
-      if (dateCutoff !== null && new Date(p.created_at).getTime() < dateCutoff) return false;
-      return true;
-    });
-  }, [payments, statusFilter, dateFilter, now]);
+      if (dateCutoff !== null && new Date
 
-  // Gate render on auth resolution — prevents
-
-/* … truncated 4948 chars — edit only what you need near the top … */
+/* … truncated 71 chars — edit only what you need near the top … */

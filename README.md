@@ -79,21 +79,6 @@ Every admin page is guarded by the shared `admin/layout.tsx` — the first neste
 - No CSS framework — a single hand-written token stylesheet (`src/app/globals.css`), consolidated from what used to be a per-page inline `<style>` block
 - Real npm dependencies for everything that used to be loaded some other way: `@stellar/freighter-api` (was an `esm.sh` CDN import) and `qrcode-generator` (was a vendored static file) — same upstream libraries, now installed like any other dependency instead of trusted to a CDN or hand-copied into the repo
 
-This is a rewrite of what was originally a plain-HTML `public/` directory served directly by `konfirm-backend`. That version is gone — this app is now the only place the frontend lives.
+This is a rewrite of what was originally a plain-HTML `public/` directory served directly by `konfirm-backend`. That version
 
-## Backend-for-frontend (BFF) proxy
-
-The browser never talks to the NestJS API directly. `next.config.ts` rewrites everything under `/api/backend/*` to the real backend (`BACKEND_URL`, default `http://localhost:4001`), server-to-server, forwarding the full request — including the session cookie — and relaying the full response, including any `Set-Cookie`, untouched.
-
-This keeps auth same-origin from the browser's point of view: no CORS, no `SameSite=None`, no HTTPS-in-dev requirement. `src/lib/api.ts` exports `API_BASE = "/api/backend"`, which every page's `fetch` calls use — nothing in a page component ever needs to know the backend's real address.
-
-## Running it locally
-
-```bash
-npm install
-BACKEND_URL=http://localhost:4001 npm run dev
-```
-
-Requires [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) running separately (see that repo's README) and [Freighter](https://www.freighter.app/), set to T
-
-/* … truncated 2826 chars — edit only what you need near the top … */
+/* … truncated 1060 chars — edit only what you need near the top … */
