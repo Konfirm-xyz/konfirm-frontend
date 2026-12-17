@@ -17,9 +17,12 @@ export async function generateMetadata({
   const { linkId } = await params;
 
   try {
-    const res = await fetch(`${API_BASE}/links/${linkId}/public`, {
-      next: { revalidate: 60 },
-    });
+    const res = await fetch(
+      `${API_BASE}/links/${encodeURIComponent(linkId)}/public`,
+      {
+        next: { revalidate: 60 },
+      },
+    );
     if (!res.ok) {
       return {
         title: "Pay via Konfirm",

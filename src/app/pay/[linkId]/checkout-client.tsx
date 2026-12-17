@@ -82,7 +82,9 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   ): Promise<ConfirmedPayment | null> {
     for (let i = 0; i < attempts; i++) {
       if (alreadyConfirmed.current) return null;
-      const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
+      const res = await fetch(
+        `${API_BASE}/links/${encodeURIComponent(pollLinkId)}/sessions/${encodeURIComponent(muxedId)}`,
+      );
       if (res.ok) {
         const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
         if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
@@ -100,7 +102,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     let lastError: Error | undefined;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const candidateId = randomMuxedId();
-      const res = await fetch(`${API_BASE}/links/${linkId}/sessions`, {
+      const res = await fetch(`${API_BASE}/links/${encodeURIComponent(linkId)}/sessions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ muxed_id: candidateId }),
@@ -120,7 +122,8 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   // Freighter still works on its own.
   async function setupQrPayment(muxedId: string) {
     try {
-      const res = await fetch(`${API_BASE}/payments/pay-uri?linkId=${linkId}&muxed_id=${muxedId}`);
+      const query = new URLSearchParams({ linkId, muxed_id: muxedId });
+      const res = await fetch(`${API_BASE}/payments/pay-uri?${query.toString()}`);
       const body = await res.json();
       if (!res.ok) throw new Error(body.message || "could not build a payment request");
       const qr = qrcode(0, "M");
@@ -150,7 +153,8 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       // payer actually completes is the one that lands.
       const muxedId = sharedMuxedId.current!;
 
-      const prepRes = await fetch(`${API_BASE}/payments/prepare-tx?linkId=${linkId}&muxed_id=${muxedId}&payer=${payerAddress}`);
+      const prepQuery = new URLSearchParams({ linkId, muxed_id: muxedId, payer: payerAddress });
+      const prepRes = await fetch(`${API_BASE}/payments/prepare-tx?${prepQuery.toString()}`);
       const prep = await prepRes.json();
       if (!prepRes.ok) throw new Error(prep.message || "could not prepare transaction");
 
@@ -188,17 +192,6 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       if (result) {
         showSuccess(result);
       } else {
-        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, and you can close this page.", true);
-      }
-    } catch (err) {
-      console.error("[konfirm checkout]", err);
-      setStatusMsg(friendlyMessage(err), true);
-    } finally {
-      connectInFlight.current = false;
-      setConnecting(false);
-    }
-  }
+        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, 
 
-  // … rest of component unchanged …
-  return null;
-}
+/* … truncated 310 chars — edit only what you need near the top … */
