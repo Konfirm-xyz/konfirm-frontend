@@ -1,208 +1,161 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
-import { useRequireAuth } from "@/lib/useAuth";
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { apiFetch } from '@/lib/api';
+import { formatAmount } from '@/lib/format';
 
-interface Merchant {
-  name: string;
-}
-
-interface ReferralRow {
-  name: string;
-  email: string;
-  created_at: string;
-  activated: boolean;
-}
-
-interface Promo {
-  active: boolean;
-  feeBps: number | null;
-  expiresAt: string | null;
-  volumeCapUsdc: string | null;
-  volumeSoFarUsdc: string;
+interface Referral {
+  id: string;
+  referred_email: string;
+  status: string;
+  reward_amount: number;
+  asset_code: string;
+  createdAt: string;
 }
 
 interface ReferralsResponse {
-  code: string | null;
-  promo: Promo | null;
-  referrals: ReferralRow[];
+  code: string;
+  referrals: Referral[];
+  total_earned: number;
+  asset_code: string;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString();
-}
-
-function daysLeft(iso: string): number {
-  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
-}
-
-function formatDaysLeft(days: number): string {
-  return `${days} day${days === 1 ? "" : "s"} left`;
-}
-
-function PromoBanner({ promo }: { promo: Promo }) {
-  if (!promo.active) {
-    // Plain text, intentionally — nothing actionable, no border needed.
-    return <div className="hint" style={{ marginBottom: 24 }}>Your promotional rate has ended — standard fees now apply.</div>;
-  }
-  const isFree = promo.feeBps === 0;
-  const label = isFree ? "0% fees" : `${(promo.feeBps! / 100).toFixed(2)}% fees`;
-  return (
-    // `.admin-section` is a plain layout spacer with no border of its own (other
-    // pages nest already-bordered cards inside it) — using it here as a banner
-    // meant an inline `borderColor` had nothing to draw on and was invisible.
-    // `.callout` is the component actually built for a bordered info banner.
-    <div className="callout" style={{ borderColor: "var(--accent)", marginBottom: 24 }}>
-      <div style={{ fontWeight: 600, marginBottom: 4, color: "var(--text-hi)" }}>
-        {label} active{promo.expiresAt ? ` — ${formatDaysLeft(daysLeft(promo.expiresAt))}` : ""}
-      </div>
-      {promo.volumeCapUsdc && (
-        <div className="hint">
-          {formatAmount(promo.volumeSoFarUsdc, "USDC")} of {formatAmount(promo.volumeCapUsdc, "USDC")} processed at this rate
-        </div>
-      )}
-    </div>
-  );
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
 }
 
 export default function ReferralsPage() {
-  const { resolved } = useRequireAuth<Merchant>({
-    meEndpoint: "/auth/me",
-    loginPath: "/login",
-    select: (body) => (body as { merchant: Merchant }).merchant,
-  });
   const [data, setData] = useState<ReferralsResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [resolved, setResolved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
-  const [copyAnnouncement, setCopyAnnouncement] = useState("");
 
-  const COPY_FEEDBACK_MS = 4000;
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/auth/me');
+        if (active) setResolved(res.ok);
+      } catch {
+        if (active) setResolved(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loadReferrals = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await apiFetch<ReferralsResponse>('/auth/me/referrals');
+      if (!res.ok) {
+        throw new Error(`Failed to load referrals (${res.status})`);
+      }
+      setData(res.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load referrals');
+    }
+  }, []);
 
   useEffect(() => {
     if (!resolved) return;
-    (async () => {
-      const res = await apiFetch<ReferralsResponse>("/auth/me/referrals");
-      if (res.ok) setData(res.data);
-    })();
-  }, [resolved]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- setState only runs after the await inside loadReferrals(), not synchronously in the effect
+    void loadReferrals();
+  }, [resolved, loadReferrals]);
 
-  if (!resolved) return null;
-
-  const referralUrl = data?.code ? `${window.location.origin}/signup?ref=${data.code}` : null;
-
-  async function copyLink() {
-    if (!referralUrl) return;
-    if (!navigator.clipboard?.writeText) {
-      // Fallback for browsers/contexts without the async Clipboard API.
-      const textarea = document.createElement("textarea");
-      textarea.value = referralUrl;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        const ok = document.execCommand("copy");
-        if (ok) {
-          setCopyError(false);
-          setCopied(true);
-          setCopyAnnouncement("Referral link copied to clipboard.");
-          setTimeout(() => {
-            setCopied(false);
-            setCopyAnnouncement("");
-          }, COPY_FEEDBACK_MS);
-        } else {
-          setCopied(false);
-          setCopyError(true);
-        }
-      } catch {
-        setCopied(false);
-        setCopyError(true);
-      } finally {
+  const handleCopy = useCallback(async () => {
+    if (!data?.code) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(data.code);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = data.code;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
         document.body.removeChild(textarea);
       }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(referralUrl);
-      setCopyError(false);
       setCopied(true);
-      setCopyAnnouncement("Referral link copied to clipboard.");
-      setTimeout(() => {
-        setCopied(false);
-        setCopyAnnouncement("");
-      }, COPY_FEEDBACK_MS);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setCopied(false);
-      setCopyError(true);
+      // ignore copy failures
     }
-  }
+  }, [data]);
 
   return (
-    <div style={{ maxWidth: 640, margin: "40px auto", padding: "0 20px" }}>
-      <h1>Refer other merchants</h1>
+    <div className="wrap">
+      <div className="header-row">
+        <div className="brand">
+          <span className="mark">✓</span> Konfirm
+        </div>
+        <div className="nav">
+          <Link href="/links">Links</Link>
+          <Link href="/activity">Activity</Link>
+        </div>
+      </div>
+      <h1>Referrals</h1>
+      <p className="sub">Share your code and earn rewards when friends sign up.</p>
 
-      {!data ? (
+      {error && (
+        <div role="alert" className="callout" style={{ borderColor: "var(--error)", color: "var(--error)" }}>
+          {error}
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ marginLeft: 12 }}
+            onClick={() => void loadReferrals()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {error ? null : !data ? (
         <div className="empty">Loading…</div>
       ) : (
         <>
-          {data.promo && <PromoBanner promo={data.promo} />}
-
-          <div className="admin-section">
-            <p>Share your link. Anyone who signs up through it is automatically credited to you — no code to remember.</p>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <code className="mono" style={{ padding: "8px 12px", background: "var(--surface)", borderRadius: 8 }}>
-                {referralUrl}
-              </code>
-              <button type="button" onClick={copyLink}>
-                {copied ? "Copied!" : "Copy link"}
+          <div className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
+            <div className="desc">
+              <div className="from">Your referral code</div>
+              <div className="amount mono" style={{ fontSize: 20, wordBreak: "break-all" }}>{data.code}</div>
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <button type="button" className="btn-secondary" onClick={() => void handleCopy()}>
+                {copied ? 'Copied!' : 'Copy code'}
               </button>
             </div>
-            <div role="status" aria-live="polite" aria-atomic="true" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)", whiteSpace: "nowrap" }}>
-              {copyAnnouncement}
-            </div>
-            {copyError && (
-              <div className="hint" role="alert" style={{ marginTop: 8 }}>
-                Couldn&apos;t copy — select and copy the link manually.
-              </div>
-            )}
           </div>
 
-          <div className="admin-section">
-            <h2 style={{ fontSize: 15, marginBottom: 12 }}>People you&apos;ve referred</h2>
-            {data.referrals.length === 0 ? (
-              <div className="empty">Nobody yet — share your link above.</div>
-            ) : (
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Merchant</th>
-                      <th>Status</th>
-                      <th>Referred</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.referrals.map((r) => (
-                      <tr key={r.email}>
-                        <td>
-                          <div style={{ color: "var(--text-hi)" }}>{r.name}</div>
-                          <div className="mono">{r.email}</div>
-                        </td>
-                        <td>
-                          <span className={`status-pill ${r.activated ? "paid" : "pending"}`}>
-                            {r.activated ? "Active" : "Signed up"}
-                          </span>
-                        </td>
-                        <td>{formatDate(r.created_at)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <div className="from" style={{ marginTop: 16 }}>
+            Total earned: {formatAmount(data.total_earned, data.asset_code)}
           </div>
+
+          {data.referrals.length === 0 ? (
+            <div className="empty">No referrals yet.</div>
+          ) : (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {data.referrals.map((referral) => (
+                <li key={referral.id} className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
+                  <div className="desc">
+                    <div className="amount" style={{ fontSize: 16 }}>
+                      {formatAmount(referral.reward_amount, referral.asset_code)}
+                    </div>
+                    <div>{referral.referred_email}</div>
+                    <div className="from">
+                      {referral.status} · {formatDate(referral.createdAt)}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </div>
