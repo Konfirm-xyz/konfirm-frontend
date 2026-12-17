@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import freighterApi from "@stellar/freighter-api";
 import { apiFetch, apiPost, type ApiResult } from "@/lib/api";
-import { explorerUrl } from "@/lib/stellar-explorer";
+import { explorerUrl, explorerAccountUrl } from "@/lib/stellar-explorer";
 
 interface TreasuryStatus {
   contract_id: string;
@@ -260,7 +260,7 @@ export default function AdminTreasuryPage() {
             <tr>
               <td>
                 <a
-                  href={explorerUrl(status.contract_id, "contract", status.network)}
+                  href={explorerUrl(status.contract_id, status.network)}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -284,7 +284,7 @@ export default function AdminTreasuryPage() {
             {status.signers.map((signer) => (
               <tr key={signer}>
                 <td>
-                  <a href={explorerUrl(signer, "account", status.network)} target="_blank" rel="noreferrer">
+                  <a href={explorerAccountUrl(signer, status.network)} target="_blank" rel="noreferrer">
                     {signer}
                   </a>
                 </td>

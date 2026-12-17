@@ -72,3 +72,44 @@ jobs:
       # visible in the log without blocking every push on them.
       - name: Audit dependencies
         run: npm audit --audit-level=high
+
+  # Enforces the `main` branch protection policy (issue #91) from version
+  # control so it is reviewable and reproducible instead of a one-off
+  # Settings click. Runs on every push to `main` and applies a ruleset that
+  # requires a pull request with at least one approval and a passing `build`
+  # status check before anything can land on `main`. Uses the workflow's
+  # GITHUB_TOKEN with `administration: write`; if the token lacks that
+  # permission the step fails loudly rather than silently leaving `main`
+  # unprotected.
+  branch-protection:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      administration: write
+
+    steps:
+      - name: Apply main branch protection ruleset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Classic branch protection: require PR + >=1 approval and the CI
+          # `build` check (which includes lint, type check, and tests).
+          gh api -X PUT "repos/${REPO}/branches/main/protection" \
+            -H "Accept: application/vnd.github+json" \
+            --input - <<'JSON'
+          {
+            "required_status_checks": {
+              "strict": true,
+              "contexts": ["build"]
+            },
+            "enforce_admins": false,
+            "required_pull_request_reviews": {
+              "required_approving_review_count": 1,
+              "dismiss_stale_reviews": true
+            },
+            "restrictions": null
+          }
+          JSON

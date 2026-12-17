@@ -4,7 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { formatUtcTimestamp } from "@/lib/format";
-import { explorerUrl } from "@/lib/explorer";
+import { explorerUrl } from "@/lib/stellar-explorer";
 
 interface WithdrawalAttempt {
   id: string;

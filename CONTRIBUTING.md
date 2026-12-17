@@ -95,6 +95,39 @@ There's no E2E coverage for flows that require a real wallet prompt or the ancho
 - Keep each PR focused on one concern if possible.
 - For CSS changes that affect touch targets, note the before/after measured height.
 
+## Branch protection on `main`
+
+`main` is protected: direct pushes are rejected and every change must land through a pull request with at least one approval and a green CI run. The required status check is the CI workflow's `build` job (`.github/workflows/ci.yml`), which runs lint, build, and `npm audit --audit-level=high`.
+
+- Open a PR against `main`; the PR cannot merge while the required check is red or missing.
+- Maintainers with admin access may bypass protection for urgent hotfixes, but should still open a follow-up PR documenting the change.
+- To verify the protection is in place:
+
+```bash
+gh api repos/Konfirm-xyz/konfirm-frontend/branches/main/protection
+```
+
+This should return `200` with `build` listed under `required_status_checks.contexts`. If it returns `404`, branch protection has been removed and should be restored before merging anything else.
+
+## Approving CI runs on fork pull requests
+
+GitHub holds workflow runs from fork PRs in an `action_required` state until a maintainer approves them. This gate is intentional — it prevents a malicious fork from exfiltrating repository secrets by editing a workflow file — so it must stay enabled. The fix is process, not configuration.
+
+**Maintainer step (do this promptly, before reviewing or merging):**
+
+1. Open the **Actions** tab for the repository and look for runs marked **"Waiting for approval"** (or `action_required`).
+2. Review the PR's diff for any changes under `.github/workflows/` before approving — a fork that only touches app code is safe to approve; one that edits workflow files deserves extra scrutiny.
+3. Click **"Approve and run workflow"** on the run.
+4. Confirm the run completes with a real conclusion (`success` or `failure`) and that the `build` job actually executed — a run stuck at `action_required` with zero jobs means CI has not verified the PR.
+
+Do not merge a fork PR whose latest CI run is still `action_required` or has no jobs. Do not add external contributors as write-access collaborators just to skip this gate — that removes the fork-isolation protection the approval step exists for.
+
+To check for pending approvals from the CLI:
+
+```bash
+gh run list --repo Konfirm-xyz/konfirm-frontend --status action_required
+```
+
 ## Reporting security issues
 
 Don't open a public issue for a vulnerability (key handling, contract authorization, auth/session handling, payment reconciliation correctness) — use GitHub's private vulnerability reporting instead. See `SECURITY.md`.

@@ -12,6 +12,15 @@ export function explorerUrl(id: string, network?: string | null): string {
   return `https://stellar.expert/explorer/${net}/contract/${encodeURIComponent(id)}`;
 }
 
+// For a signer/account address, not a contract — admin/treasury/page.tsx
+// used to call explorerUrl(id, "account", network), a 3rd arg this
+// function never had, which silently discarded the real network and
+// built a broken /contract/account/<id> URL. Use this instead.
+export function explorerAccountUrl(id: string, network?: string | null): string {
+  const net = network || DEFAULT_NETWORK;
+  return `https://stellar.expert/explorer/${net}/account/${encodeURIComponent(id)}`;
+}
+
 export function explorerTxUrl(hash: string, network?: string | null): string {
   const net = network || DEFAULT_NETWORK;
   return `https://stellar.expert/explorer/${net}/tx/${encodeURIComponent(hash)}`;

@@ -13,6 +13,8 @@ const DRAFT_KEY = "konfirm:newPaymentDraft";
 
 const COPY_FEEDBACK_MS = 4000;
 const DRAFT_SAVE_DEBOUNCE_MS = 300;
+// Amounts above this require an explicit confirmation before the link is created.
+const LARGE_AMOUNT_THRESHOLD = 10000;
 
 interface Merchant {
   name: string;
@@ -68,6 +70,7 @@ export default function NewPaymentPage() {
   const [copyLabel, setCopyLabel] = useState("Copy");
   const [copyAnnouncement, setCopyAnnouncement] = useState("");
   const [showResult, setShowResult] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{ amountNum: number } | null>(null);
   const inFlight = useRef(false);
   const draftRestored = useRef(false);
 
@@ -185,6 +188,45 @@ export default function NewPaymentPage() {
       inFlight.current = false;
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const amountRaw = amount.trim();
+    setStatus("");
+    setAmountInvalid(false);
+
+    if (!amountRaw) {
+      setStatus("Enter an amount greater than 0.");
+      setAmountInvalid(true);
+      return;
+    }
+
+    const amountNum = parseAmount(amountRaw);
+    if (amountNum === null) {
+      setStatus("Enter a valid amount, like 1234.56.");
+      setAmountInvalid(true);
+      return;
+    }
+    if (amountNum <= 0) {
+      setStatus("Enter an amount greater than 0.");
+      setAmountInvalid(true);
+      return;
+    }
+
+    if (amountNum >= LARGE_AMOUNT_THRESHOLD) {
+      setPendingConfirm({ amountNum });
+      return;
+    }
+
+    await createLink(amountNum);
+  }
+
+  async function handleConfirmLargeAmount() {
+    if (!pendingConfirm) return;
+    const { amountNum } = pendingConfirm;
+    setPendingConfirm(null);
+    await createLink(amountNum);
   }
 
   async function handleCopy() {
