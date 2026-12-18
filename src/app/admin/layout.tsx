@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiPost } from "@/lib/api";
@@ -58,6 +58,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isLoginPage = pathname === "/admin/login";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  // Close the mobile sidebar whenever the route changes so the newly loaded
+  // page isn't left covered by the open overlay.
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
 
   // The login page itself never needs this check — running it there too
   // would just redirect straight back to itself.

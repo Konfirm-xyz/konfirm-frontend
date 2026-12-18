@@ -115,7 +115,13 @@ export default function AdminUsersPage() {
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="empty">{users.length === 0 ? "No payer activity yet." : "No users match this search."}</div>
+        <div className="empty">
+          {users.length === 0
+            ? "No payer activity yet."
+            : hasMore
+              ? "No matches in the loaded rows — load more or refine your search."
+              : "No users match this search."}
+        </div>
       ) : (
         <div className="admin-section">
           <div className="admin-table-wrap">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { useBeforeUnload } from "@/lib/use-before-unload";
+import { isValidStellarAddress, parseAmount } from "@/lib/validate";
 
 type View = "step1" | "progress" | "step2" | "success";
 
@@ -138,14 +139,14 @@ export default function GetTestUsdcPage() {
     sendInFlight.current = true;
 
     const destTrimmed = dest.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(destTrimmed)) {
+    if (!isValidStellarAddress(destTrimmed)) {
       setStatus2("Enter a valid Stellar G... address.");
       sendInFlight.current = false;
       return;
     }
-    const amountNum = Number(amount);
-    if (!amount || Number.isNaN(amountNum) || amountNum <= 0) {
-      setStatus2("Enter an amount greater than 0.");
+    const parsedAmount = parseAmount(amount);
+    if (!parsedAmount.ok) {
+      setStatus2(parsedAmount.error);
       sendInFlight.current = false;
       return;
     }
@@ -207,7 +208,6 @@ export default function GetTestUsdcPage() {
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
         </div>
-        <h1>Get test USDC</h1>
-   
+ 
 
-/* … truncated 2858 chars — edit only what you need near the top … */
+/* … truncated 61 chars — edit only what you need near the top … */

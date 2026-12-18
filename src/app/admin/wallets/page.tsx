@@ -85,7 +85,13 @@ export default function AdminWalletsPage() {
       ) : error ? (
         <div className="empty">Could not load wallets — try again.</div>
       ) : visible.length === 0 ? (
-        <div className="empty">{wallets.length === 0 ? "No addresses seen yet." : "No wallets match this search."}</div>
+        <div className="empty">
+          {wallets.length === 0
+            ? "No addresses seen yet."
+            : hasMore
+              ? "No matches in the loaded rows — load more or refine your search."
+              : "No wallets match this search."}
+        </div>
       ) : (
         <div className="admin-section">
           <p className="hint">
