@@ -48,7 +48,10 @@ export default function DocsPage() {
               ["id", "UUID", "Unique link identifier"],
               ["description", "string | null", "Human-readable label shown to the payer"],
               ["amount_usdc", "decimal | null", "Fixed amount in USDC; null means open-amount"],
-              ["asset_code", "string", "Asset expected (default: USDC)"],
+              ["currency", '"XLM" | "USDC" | "EURC"', "Asset expected from the payer (default: USDC)"],
+              ["reusable", "boolean", "Whether the link can be paid more than once"],
+              ["max_uses", "integer | null", "Maximum number of payments; null means no cap"],
+              ["expires_at", "ISO 8601 | null", "Expiry timestamp (UTC); null means the link never expires"],
               ["active", "boolean", "Whether the link accepts new payments"],
               ["created_at", "ISO 8601", "Creation timestamp (UTC)"],
             ].map(([field, type, desc]) => (
