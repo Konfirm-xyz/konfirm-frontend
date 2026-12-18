@@ -1,142 +1,112 @@
 "use client";
-import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
-import { formatUtcTimestamp } from "@/lib/format";
-import { explorerUrl } from "@/lib/stellar-explorer";
+import { explorerTxUrl } from "@/lib/stellar-explorer";
 
-interface WithdrawalAttempt {
+interface WithdrawalRow {
   id: string;
-  currency: string;
-  anchor_tx_id: string;
-  last_status: string | null;
-  last_polled_at: string | null;
+  user_id: string;
+  amount: string;
+  asset: string;
+  status: string;
+  anchor_tx_id: string | null;
+  stellar_transaction_id?: string | null;
+  network?: string | null;
   created_at: string;
-  merchant_name: string;
-  merchant_email: string;
 }
 
-const TERMINAL_STATUSES = new Set(["completed", "error", "expired", "refunded"]);
-
-
 export default function AdminWithdrawalsPage() {
-  const [attempts, setAttempts] = useState<WithdrawalAttempt[]>([]);
+  const [rows, setRows] = useState<WithdrawalRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(false);
-
-  async function load(showSpinner: boolean) {
-    if (showSpinner) setLoading(true);
-    const result = await apiFetch<WithdrawalAttempt[]>("/admin/withdrawal-attempts");
-    if (result.ok && result.data) {
-      setAttempts(result.data);
-      setError(false);
-    } else {
-      setError(true);
-    }
-    setLoading(false);
-  }
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    (async () => {
-      await load(true);
-    })();
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await fetch("/api/admin/withdrawals");
+        if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+        const data = await res.json();
+        if (!cancelled) setRows(Array.isArray(data) ? data : data.withdrawals ?? []);
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load withdrawals");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  async function handleRefresh() {
-    setRefreshing(true);
-    await load(false);
-    setRefreshing(false);
-  }
-
-  const openCount = attempts.filter((a) => !a.last_status || !TERMINAL_STATUSES.has(a.last_status)).length;
-  const completedCount = attempts.filter((a) => a.last_status === "completed").length;
-  const failedCount = attempts.filter((a) => a.last_status && ["error", "expired", "refunded"].includes(a.last_status)).length;
-
   return (
-    <div>
-      <h1>Withdrawals</h1>
-      <p className="sub">
-        Cash-outs are a live proxy to Stellar&apos;s reference anchor — Konfirm has no local record of a withdrawal beyond this. Each
-        row reflects the anchor&apos;s last known status; refreshing re-polls anything not yet finished. There is no admin action here
-        beyond visibility — Konfirm has no authority to change the anchor&apos;s own transaction state.
-      </p>
-
-      <div className="admin-section">
-        <div className="stat-grid">
-          <div className="stat-card">
-            <div className="stat-label">Total</div>
-            <div className="stat-value">{attempts.length}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Open</div>
-            <div className="stat-value">{openCount}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Completed</div>
-            <div className="stat-value stat-good">{completedCount}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Failed</div>
-            <div className="stat-value stat-bad">{failedCount}</div>
-          </div>
-        </div>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Withdrawals</h1>
+        <p className="text-sm text-muted-foreground">
+          Cash-outs are a live proxy to Stellar&apos;s reference anchor (SEP-24 interactive flow).
+        </p>
       </div>
 
-      <div className="admin-section">
-        <button type="button" onClick={handleRefresh} disabled={refreshing} style={{ width: "auto", marginBottom: 16 }}>
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
+      {loading && <p className="text-sm text-muted-foreground">Loading withdrawals…</p>}
+      {error && <p className="text-sm text-red-500">{error}</p>}
 
-        {loading ? (
-          <LoadingSpinner />
-        ) : error ? (
-          <div className="empty">Could not load withdrawals — try again.</div>
-        ) : attempts.length === 0 ? (
-          <div className="empty">No cash-outs have been started yet.</div>
-        ) : (
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Merchant</th>
-                  <th>Currency</th>
-                  <th>Anchor tx</th>
-                  <th>Status</th>
-                  <th>Last checked</th>
-                  <th>Started</th>
-                </tr>
-              </thead>
-              <tbody>
-                {attempts.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <div style={{ color: "var(--text-hi)" }}>{a.merchant_name}</div>
-                      <div className="mono">{a.merchant_email}</div>
-                    </td>
-                    <td>{a.currency}</td>
-                    <td className="mono">
-                      <a href={explorerUrl(a.anchor_tx_id, "testnet")} target="_blank" rel="noreferrer">
-                        {a.anchor_tx_id}
+      {!loading && !error && (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="p-3">User</th>
+                <th className="p-3">Amount</th>
+                <th className="p-3">Asset</th>
+                <th className="p-3">Status</th>
+                <th className="p-3">Anchor Tx</th>
+                <th className="p-3">Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.id} className="border-b last:border-0">
+                  <td className="p-3 font-mono text-xs">{a.user_id}</td>
+                  <td className="p-3">{a.amount}</td>
+                  <td className="p-3">{a.asset}</td>
+                  <td className="p-3">{a.status}</td>
+                  <td className="p-3">
+                    {a.stellar_transaction_id ? (
+                      <a
+                        href={explorerTxUrl(a.stellar_transaction_id, a.network)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-xs text-blue-600 hover:underline"
+                        title={a.stellar_transaction_id}
+                      >
+                        {a.stellar_transaction_id}
                       </a>
-                    </td>
-                    <td>
-                      {a.last_status ? (
-                        <span className={`status-pill ${a.last_status}`}>{a.last_status}</span>
-                      ) : (
-                        <span className="hint">unknown</span>
-                      )}
-                    </td>
-                    <td>{formatUtcTimestamp(a.last_polled_at)}</td>
-                    <td>{formatUtcTimestamp(a.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    ) : a.anchor_tx_id ? (
+                      <span className="font-mono text-xs" title={a.anchor_tx_id}>
+                        {a.anchor_tx_id}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="p-3 text-xs text-muted-foreground">
+                    {new Date(a.created_at).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-3 text-center text-muted-foreground">
+                    No withdrawals found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

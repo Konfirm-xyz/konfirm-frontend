@@ -1,143 +1,95 @@
 "use client";
 
-import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { apiPost } from "@/lib/api";
 import { notifyLogout, useRequireAuth } from "@/lib/useAuth";
 
-interface Admin {
-  name: string;
+interface AdminMe {
+  id: string;
+  email: string;
+  role: string;
 }
 
-const NAV_GROUPS = [
-  {
-    label: "Platform",
-    items: [
-      { href: "/admin", label: "Overview" },
-      { href: "/admin/merchants", label: "Merchants" },
-      { href: "/admin/users", label: "Users" },
-    ],
-  },
-  {
-    label: "Finance",
-    items: [
-      { href: "/admin/payments", label: "Payments" },
-      { href: "/admin/fee-revenue", label: "Fee Revenue" },
-      { href: "/admin/fees-owed", label: "Fees Owed" },
-      { href: "/admin/exchange-rate", label: "Exchange Rate" },
-      { href: "/admin/pay-links", label: "Pay Links" },
-      { href: "/admin/x402-settlements", label: "x402 Settlements" },
-      { href: "/admin/withdrawals", label: "Withdrawals" },
-    ],
-  },
-  {
-    label: "Infrastructure",
-    items: [
-      { href: "/admin/compliance", label: "Compliance" },
-      { href: "/admin/reconciler", label: "Reconciler" },
-      { href: "/admin/blockchain", label: "Blockchain" },
-      { href: "/admin/wallets", label: "Wallets" },
-      { href: "/admin/treasury", label: "Treasury" },
-      { href: "/admin/facilitator", label: "Facilitator" },
-      { href: "/admin/notifications", label: "Notifications" },
-    ],
-  },
-  {
-    label: "Growth",
-    items: [
-      { href: "/admin/referrals", label: "Referrals" },
-      { href: "/admin/bazaar", label: "Bazaar" },
-    ],
-  },
-];
-
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const router = useRouter();
-  const isLoginPage = pathname === "/admin/login";
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
-
-  // The login page itself never needs this check — running it there too
-  // would just redirect straight back to itself.
-  const { resolved, data: admin } = useRequireAuth<Admin>({
+  const { resolved, data, error, retry } = useRequireAuth<AdminMe>({
     meEndpoint: "/admin/auth/me",
     loginPath: "/admin/login",
-    skip: isLoginPage,
-    select: (body) => (body as { admin: Admin }).admin,
   });
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (error) {
+      // Auth check failed for a non-auth reason; surface retry UI below.
+    }
+  }, [error]);
 
   async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
     setLogoutError(null);
     try {
       const result = await apiPost("/admin/auth/logout");
       if (!result.ok) {
-        setLogoutError("Couldn't log out — try again");
+        setLogoutError("Logout failed. Please try again.");
         return;
       }
+      notifyLogout();
       router.push("/admin/login");
-    } catch {
-      setLogoutError("Couldn't log out — try again");
+    } finally {
+      setLoggingOut(false);
     }
   }
 
-  if (isLoginPage) return <>{children}</>;
-  if (!resolved) return null;
-
-  return (
-    <div className={`admin-shell${sidebarOpen ? " sidebar-open" : ""}`}>
-      <button
-        type="button"
-        className="admin-sidebar-toggle"
-        aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
-        aria-expanded={sidebarOpen}
-        onClick={() => setSidebarOpen((open) => !open)}
-      >
-        <span aria-hidden="true">{sidebarOpen ? "✕" : "☰"}</span>
-      </button>
-      <aside className="admin-sidebar">
-        <div className="brand">
-          <span className="mark">✓</span> Konfirm Admin
-        </div>
-        <nav className="admin-sidebar-nav">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="admin-sidebar-group">
-              <div className="admin-sidebar-group-label">{group.label}</div>
-              {group.items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={pathname === item.href ? "active" : ""}
-                  aria-current={pathname === item.href ? "page" : undefined}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="admin-sidebar-footer">
-          {admin && <div className="hint">{admin.name}</div>}
-          {logoutError && (
-            <div className="hint" role="alert">
-              {logoutError}
-            </div>
-          )}
-          <button type="button" onClick={handleLogout}>
-            Log out
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div role="alert" className="max-w-sm space-y-4 text-center">
+          <p className="text-sm text-gray-600">
+            Couldn&apos;t reach the server to verify your admin session.
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white"
+          >
+            Try again
           </button>
         </div>
-      </aside>
-      <div className="admin-main">{children}</div>
-      {sidebarOpen && (
-        <button
-          type="button"
-          className="admin-sidebar-backdrop"
-          aria-label="Close navigation"
-          onClick={() => setSidebarOpen(false)}
-        />
+      </div>
+    );
+  }
+
+  if (!resolved || !data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <p className="text-sm text-gray-500">Loading…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="flex items-center justify-between border-b px-6 py-3">
+        <span className="text-sm font-medium">Admin</span>
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-gray-600">{data.email}</span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="rounded-md border px-3 py-1.5 text-sm"
+          >
+            {loggingOut ? "Logging out…" : "Log out"}
+          </button>
+        </div>
+      </header>
+      {logoutError && (
+        <p className="px-6 py-2 text-sm text-red-600">{logoutError}</p>
       )}
+      <main className="p-6">{children}</main>
     </div>
   );
 }
