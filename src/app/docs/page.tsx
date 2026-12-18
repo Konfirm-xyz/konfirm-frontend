@@ -2,6 +2,8 @@
 // Covers the link/payment/checkout data model and points toward the forthcoming
 // merchant API-key flow once it exists. No auth required — read-only, public.
 
+import Link from "next/link";
+
 export default function DocsPage() {
   return (
     <div className="wrap" style={{ maxWidth: 760, margin: "0 auto", padding: "2rem 1.5rem" }}>
@@ -138,9 +140,9 @@ export default function DocsPage() {
         <h2>Referrals</h2>
         <p>
           Every merchant account includes a referral code, generated automatically at signup. Referred merchants are
-          tracked under your account — see your <a href="/referrals">Referrals page</a> for your code, promo status,
+          tracked under your account — see your <Link href="/referrals">Referrals page</Link> for your code, promo status,
           and the list of merchants you&apos;ve referred. For how the promotional fee period works, see{" "}
-          <a href="/referral-promo">Referral promo days</a>.
+          <Link href="/referral-promo">Referral promo days</Link>.
         </p>
       </section>
 
