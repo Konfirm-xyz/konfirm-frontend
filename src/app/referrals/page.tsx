@@ -14,8 +14,14 @@ interface Referral {
   createdAt: string;
 }
 
+interface Promo {
+  active: boolean;
+  feeBps: number | null;
+}
+
 interface ReferralsResponse {
   code: string;
+  promo?: Promo | null;
   referrals: Referral[];
   total_earned: number;
   asset_code: string;
@@ -25,6 +31,21 @@ function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString();
+}
+
+function promoLabel(promo: Pick<Promo, 'feeBps'>): string {
+  if (promo.feeBps === null) return 'Promotional rate active';
+  if (promo.feeBps === 0) return '0% fees';
+  return `${(promo.feeBps / 100).toFixed(2)}% fees`;
+}
+
+function PromoBanner({ promo }: { promo: Promo }) {
+  if (!promo.active) return null;
+  return (
+    <div className="callout" role="status">
+      {promoLabel(promo)}
+    </div>
+  );
 }
 
 export default function ReferralsPage() {
@@ -121,6 +142,7 @@ export default function ReferralsPage() {
         <div className="empty">Loading…</div>
       ) : (
         <>
+          {data.promo && <PromoBanner promo={data.promo} />}
           <div className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
             <div className="desc">
               <div className="from">Your referral code</div>
