@@ -106,7 +106,9 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
     // A 401 means the session expired mid-session. Surface it explicitly via
     // the app-wide event (root listener shows the banner + redirects) and use
     // consistent copy instead of a generic "request failed (401)" string.
-    if (res.status === 401) {
+    // Exception: a 401 from the login endpoint means bad credentials, not an
+    // expired session, so it keeps the backend's message for inline display.
+    if (res.status === 401 && path !== "/auth/login") {
       notifySessionExpired(path);
       return { ok: false, status: res.status, message: SESSION_EXPIRED_MESSAGE, body: parsed };
     }
