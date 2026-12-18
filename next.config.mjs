@@ -52,12 +52,25 @@ const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
 //     a bare 'self' would break transaction submission. Revisit before any
 //     mainnet deployment (no mainnet/pubnet Horizon host exists yet).
 //   - frame-ancestors 'none': no current feature needs framing.
+//   - default-src 'self' (issue #468): baseline for every fetch directive not
+//     set explicitly below (font-src, media-src, manifest-src, worker-src,
+//     child-src). Without it those fetch types were unrestricted. Fonts are
+//     self-hosted (no next/font remote loader, no Google Fonts link), so
+//     'self' covers them.
+//   - object-src 'none' (issue #468): no <object>/<embed>/<applet> anywhere in
+//     the app. Blocks plugin-based payloads if an HTML injection slips past
+//     React escaping.
+//   - frame-src 'none' (issue #468): nothing embeds iframes; the SEP-24 flow
+//     uses window.open, not an iframe.
 const contentSecurityPolicy = [
+  "default-src 'self'",
   // 'unsafe-inline' needed: Next 14 app router hydrates via inline <script> tags and no nonce is wired up yet.
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self'",
   "connect-src 'self' https://horizon-testnet.stellar.org",
+  "object-src 'none'",
+  "frame-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
