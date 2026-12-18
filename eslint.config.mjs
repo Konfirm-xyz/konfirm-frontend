@@ -5,6 +5,13 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Hooks must run unconditionally on every render; a hook after an early
+  // `return` crashes once the early-return branch stops being taken.
+  {
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
