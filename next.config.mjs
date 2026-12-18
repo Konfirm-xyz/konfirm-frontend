@@ -66,7 +66,12 @@ const contentSecurityPolicy = [
 // Baseline security response headers applied to every route. Framing is
 // locked down (CSP frame-ancestors + X-Frame-Options fallback) so the admin
 // dashboard can't be clickjacked; nosniff and a strict referrer policy round
-// out the safe, non-breaking set.
+// out the safe, non-breaking set. HSTS pins HTTPS for two years (including
+// subdomains) so a first visit over hostile Wi-Fi can't be downgraded; it is
+// not `preload` (that needs a deliberate decision). Browsers ignore HSTS sent
+// over plain http://localhost, so dev is unaffected. Permissions-Policy denies
+// powerful browser APIs the app never uses (camera, mic, geolocation, payment,
+// USB).
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
@@ -83,6 +88,14 @@ const securityHeaders = [
   {
     key: "Referrer-Policy",
     value: "strict-origin-when-cross-origin",
+  },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains",
+  },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   },
 ];
 
