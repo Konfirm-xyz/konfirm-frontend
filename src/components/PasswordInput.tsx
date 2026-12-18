@@ -20,8 +20,7 @@ export default function PasswordInput({ id, ...props }: PasswordInputProps) {
         className="password-toggle"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? "Hide password" : "Show password"}
-        aria-pressed={visible}
-        tabIndex={0}
+        aria-controls={inputId}
       >
         {visible ? "Hide" : "Show"}
       </button>
