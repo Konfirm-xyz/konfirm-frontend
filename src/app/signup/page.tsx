@@ -56,18 +56,15 @@ function SignupForm() {
     setSubmitting(true);
     setStatus("");
     try {
-      const res = await apiPost("/auth/signup", {
+      const result = await apiPost("/auth/signup", {
         name,
         email,
         password,
         stellar_base_address: addressTrimmed,
         ...(referralCode ? { referral_code: referralCode } : {}),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const msg =
-          typeof body.message === "string" ? body.message : "Check your details — something in that form was not right.";
-        throw new Error(msg);
+      if (!result.ok) {
+        throw new Error(result.message || "Check your details — something in that form was not right.");
       }
       router.push("/activity");
     } catch (err) {
