@@ -263,7 +263,7 @@ export default function AdminPaymentsPage() {
 
         {!loading && payments.length > 0 && (total !== null ? payments.length < total : payments.length % PAGE_SIZE === 0) && (
           <div style={{ marginTop: "1rem" }}>
-            <button type="button" className="btn btn-ghost" disabled={loadingMore} onClick={loadMore}>
+            <button type="button" className="secondary" disabled={loadingMore} onClick={loadMore}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
           </div>

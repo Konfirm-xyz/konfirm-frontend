@@ -116,7 +116,7 @@ export default function AdminWalletsPage() {
             </table>
           </div>
           {hasMore && (
-            <button className="btn" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 12 }}>
+            <button className="secondary" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 12 }}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
           )}

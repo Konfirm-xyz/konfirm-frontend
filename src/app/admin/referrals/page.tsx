@@ -111,7 +111,7 @@ export default function AdminReferralsPage() {
             {hasMore ? " (there may be more)" : ""}
           </div>
           {hasMore && (
-            <button className="btn" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 8 }}>
+            <button className="secondary" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 8 }}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
           )}

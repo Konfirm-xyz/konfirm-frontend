@@ -108,7 +108,7 @@ export default function ReferralsPage() {
           {error}
           <button
             type="button"
-            className="btn-secondary"
+            className="secondary"
             style={{ marginLeft: 12 }}
             onClick={() => void loadReferrals()}
           >
@@ -127,7 +127,7 @@ export default function ReferralsPage() {
               <div className="amount mono" style={{ fontSize: 20, wordBreak: "break-all" }}>{data.code}</div>
             </div>
             <div style={{ marginTop: 12 }}>
-              <button type="button" className="btn-secondary" onClick={() => void handleCopy()}>
+              <button type="button" className="secondary" onClick={() => void handleCopy()}>
                 {copied ? 'Copied!' : 'Copy code'}
               </button>
             </div>

@@ -260,7 +260,7 @@ export default function AdminMerchantsPage() {
                       <div className="admin-row-actions">
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm"
+                          className="secondary"
                           disabled={pendingId === m.id}
                           onClick={() => sendPasswordReset(m)}
                         >
@@ -268,7 +268,7 @@ export default function AdminMerchantsPage() {
                         </button>
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm"
+                          className="secondary"
                           disabled={pendingId === m.id}
                           onClick={() => toggleStatus(m)}
                         >
@@ -287,7 +287,7 @@ export default function AdminMerchantsPage() {
           <div style={{ marginTop: "1rem" }}>
             <button
               type="button"
-              className="btn btn-ghost"
+              className="secondary"
               disabled={loadingMore}
               onClick={loadMore}
             >

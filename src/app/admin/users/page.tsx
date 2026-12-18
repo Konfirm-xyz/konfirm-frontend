@@ -110,7 +110,7 @@ export default function AdminUsersPage() {
       ) : error ? (
         <div className="empty">
           Could not load users — try again.{" "}
-          <button type="button" className="btn btn-secondary" onClick={retry}>
+          <button type="button" className="secondary" onClick={retry}>
             Retry
           </button>
         </div>

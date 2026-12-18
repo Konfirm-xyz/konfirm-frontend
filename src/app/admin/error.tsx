@@ -24,7 +24,7 @@ export default function AdminError({
     <div className="empty" role="alert">
       <h1>Admin error</h1>
       <p>Something went wrong loading this admin page.</p>
-      <button type="button" className="btn-secondary" onClick={() => reset()}>
+      <button type="button" className="secondary" onClick={() => reset()}>
         Try again
       </button>
       <p>
