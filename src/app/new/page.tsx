@@ -6,7 +6,13 @@ import Link from "next/link";
 import { apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { useRequireAuth } from "@/lib/useAuth";
-import { CURRENCY_DECIMALS, CURRENCY_SYMBOLS, parseAmount, type Currency } from "@/lib/amount";
+import {
+  CURRENCY_DECIMALS,
+  CURRENCY_SYMBOLS,
+  exceedsCurrencyPrecision,
+  parseAmount,
+  type Currency,
+} from "@/lib/amount";
 
 const RECENT_LINK_KEY = "konfirm:recentLink";
 const DRAFT_KEY = "konfirm:newPaymentDraft";
@@ -120,30 +126,8 @@ export default function NewPaymentPage() {
     setDescription(draft.description);
   }, []);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function createLink(amountNum: number) {
     if (inFlight.current) return;
-    const amountRaw = amount.trim();
-    setStatus("");
-    setAmountInvalid(false);
-
-    if (!amountRaw) {
-      setStatus("Enter an amount greater than 0.");
-      setAmountInvalid(true);
-      return;
-    }
-
-    const amountNum = parseAmount(amountRaw);
-    if (amountNum === null) {
-      setStatus("Enter a valid amount, like 1234.56.");
-      setAmountInvalid(true);
-      return;
-    }
-    if (amountNum <= 0) {
-      setStatus("Enter an amount greater than 0.");
-      setAmountInvalid(true);
-      return;
-    }
 
     inFlight.current = true;
     setSubmitting(true);
@@ -205,6 +189,12 @@ export default function NewPaymentPage() {
     const amountNum = parseAmount(amountRaw);
     if (amountNum === null) {
       setStatus("Enter a valid amount, like 1234.56.");
+      setAmountInvalid(true);
+      return;
+    }
+    // Reject extra decimals instead of letting toFixed() silently round them.
+    if (exceedsCurrencyPrecision(amountNum, currency)) {
+      setStatus(`${currency} supports up to ${CURRENCY_DECIMALS[currency]} decimal places.`);
       setAmountInvalid(true);
       return;
     }

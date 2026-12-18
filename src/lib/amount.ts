@@ -77,6 +77,14 @@ export type Currency = "XLM" | "USDC" | "EURC";
  */
 export const CURRENCY_DECIMALS: Record<Currency, number> = { XLM: 7, USDC: 2, EURC: 2 };
 
+/**
+ * True when `value` has more fractional digits than `currency` allows, i.e.
+ * rounding it to the currency's precision would change the amount.
+ */
+export function exceedsCurrencyPrecision(value: number, currency: Currency): boolean {
+  return Number(value.toFixed(CURRENCY_DECIMALS[currency])) !== value;
+}
+
 /** Placeholder hint for an amount input, e.g. "0.00" for USDC/EURC and
  *  "0.0000000" for XLM, so it reflects the currency's real precision (#351).
  */
