@@ -22,7 +22,7 @@ export async function generateMetadata({
     });
     if (!res.ok) {
       return {
-        title: "Pay via Konfirm",
+        title: { absolute: "Pay via Konfirm" },
         description: "A non-custodial payment on Stellar.",
       };
     }
@@ -37,7 +37,7 @@ export async function generateMetadata({
       : `Pay ${amountStr} to ${data.merchant_name} on Stellar via Konfirm.`;
 
     return {
-      title,
+      title: { absolute: title },
       description,
       openGraph: {
         title,
@@ -52,7 +52,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "Pay via Konfirm",
+      title: { absolute: "Pay via Konfirm" },
       description: "A non-custodial payment on Stellar.",
       openGraph: {
         title: "Pay via Konfirm",
