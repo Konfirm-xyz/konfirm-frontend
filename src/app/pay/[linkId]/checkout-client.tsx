@@ -82,10 +82,14 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   ): Promise<ConfirmedPayment | null> {
     for (let i = 0; i < attempts; i++) {
       if (alreadyConfirmed.current) return null;
-      const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
-      if (res.ok) {
-        const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
-        if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
+      try {
+        const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
+        if (res.ok) {
+          const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
+          if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
+        }
+      } catch {
+        // A network blip or malformed body must not reject the chain; keep polling.
       }
       await new Promise((r) => setTimeout(r, intervalMs));
     }
