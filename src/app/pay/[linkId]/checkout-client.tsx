@@ -54,10 +54,12 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const [loading, setLoading] = useState(true);
 
   const amountDisplay = linkData ? formatAmount(linkData.amount_usdc, linkData.currency, locale) : "";
-  const feeUsdc = Number(linkData?.fee_usdc ?? 0);
-  const feeDisplay = linkData?.fee_usdc ? formatAmount(linkData.fee_usdc, "USDC", locale) : "";
+  // The backend builds the fee leg in the same asset as the payment, so the
+  // fee is denominated in the link's currency, not always USDC.
+  const feeAmount = Number(linkData?.fee_usdc ?? 0);
+  const feeDisplay = linkData?.fee_usdc ? formatAmount(linkData.fee_usdc, linkData.currency, locale) : "";
   const totalDisplay = linkData
-    ? formatAmount(Number(linkData.amount_usdc) + feeUsdc, linkData.currency, locale)
+    ? formatAmount(Number(linkData.amount_usdc) + feeAmount, linkData.currency, locale)
     : "";
 
   function setStatusMsg(msg: string, isError = false) {
