@@ -29,7 +29,7 @@
 // If this proxy is ever "modernized" to a Route Handler / `fetch()` pattern
 // (or `proxy.ts`), do NOT drop the cookie-fidelity property silently: re-add
 // equivalent handling (e.g. `splitCookiesString()` on the upstream response)
-// and cover it with a regression test that has the backend set two cookies
+// and cover it with the regression test in e2e/cookie-fidelity.spec.ts, which has the backend set two cookies
 // (or one with a comma in `Expires`) in a single response and asserts both
 // survive the proxy with all attributes intact.
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
