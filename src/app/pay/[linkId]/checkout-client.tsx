@@ -68,6 +68,14 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   function showSuccess(payment: ConfirmedPayment) {
     if (alreadyConfirmed.current) return; // either path can win; only act on the first
     alreadyConfirmed.current = true;
+    // The reserved session is spent once paid; drop it so reopening this
+    // (reusable) link reserves a fresh muxed_id instead of replaying the old
+    // receipt. The tx stays in component state for the success view.
+    try {
+      sessionStorage.removeItem(`konfirm:muxed_id:${linkId}`);
+    } catch {
+      // sessionStorage unavailable — ignore
+    }
     setConfirmed(payment);
   }
 
