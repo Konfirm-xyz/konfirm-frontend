@@ -29,13 +29,19 @@ export function parseAmount(input: string): number | null {
   // separators, or a leading sign.
   if (!/^[+-]?[0-9.,]+$/.test(s)) return null;
 
+  // Reject empty groups such as "1..5", "1,,5" or "1.,5".
+  if (/[.,]{2}/.test(s)) return null;
+
   const hasComma = s.includes(",");
   const hasDot = s.includes(".");
 
   if (hasComma && hasDot) {
     // Both present: whichever appears last is the decimal separator.
     if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
-      // EU style: dots are thousands, comma is decimal.
+      // EU style: dots are thousands, comma is decimal. The integer part must
+      // be a well-formed dot-grouped number (e.g. 1.234 or 12.345.678).
+      const intPart = s.slice(0, s.lastIndexOf(","));
+      if (intPart.includes(".") && !/^[+-]?\d{1,3}(\.\d{3})+$/.test(intPart)) return null;
       s = s.replace(/\./g, "").replace(",", ".");
     } else {
       // US style: commas are thousands, dot is decimal.
@@ -53,7 +59,10 @@ export function parseAmount(input: string): number | null {
   } else if (hasDot) {
     const parts = s.split(".");
     if (parts.length > 2) {
-      // Multiple dots with no comma: EU thousands separators.
+      // Multiple dots with no comma: EU thousands separators. Every group
+      // after the first must be exactly 3 digits, otherwise we cannot tell
+      // what was meant (e.g. "1.2.3" or "12.34.56").
+      if (!/^[+-]?\d{1,3}(\.\d{3})+$/.test(s)) return null;
       s = s.replace(/\./g, "");
     }
   }
