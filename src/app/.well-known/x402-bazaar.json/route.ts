@@ -1,3 +1,5 @@
+import { BACKEND_URL } from "@/lib/backend-url";
+
 // Used to be a static file at public/.well-known/x402-bazaar.json — now
 // generated live from the backend's registry (GET /bazaar/manifest) on
 // every request, so a new approved listing shows up here immediately with
@@ -6,8 +8,6 @@
 // credentialed browser requests same-origin; external resource servers
 // and facilitators fetching this manifest aren't browser sessions and
 // have no cookie to protect.
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
-
 export async function GET() {
   try {
     const res = await fetch(`${BACKEND_URL}/bazaar/manifest`, { cache: "no-store" });
