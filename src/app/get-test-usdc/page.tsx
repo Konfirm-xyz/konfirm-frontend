@@ -164,6 +164,7 @@ export default function GetTestUsdcPage() {
 
       showProgress("Approve the transfer in your wallet…");
       const { default: freighterApi } = await import("@stellar/freighter-api");
+      setSigningInFlight(true);
       const signed = await freighterApi.signTransaction(prep.xdr, {
         networkPassphrase: prep.network_passphrase,
         address: freighterAddress.current!,

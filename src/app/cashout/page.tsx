@@ -134,26 +134,31 @@ export default function CashoutPage() {
     if (!merchantAddress.current) throw new Error("no Stellar address on file");
     showProgress("Approve the transfer in your wallet…");
     const { default: freighterApi } = await import("@stellar/freighter-api");
-    const signed = await freighterApi.signTransaction(prep.xdr, {
-      networkPassphrase: prep.network_passphrase,
-      address: merchantAddress.current,
-    });
-    if (cancelled.current) return;
-    if (signed.error) throw new Error(signed.error);
+    signingInFlight.current = true;
+    try {
+      const signed = await freighterApi.signTransaction(prep.xdr, {
+        networkPassphrase: prep.network_passphrase,
+        address: merchantAddress.current,
+      });
+      if (cancelled.current) return;
+      if (signed.error) throw new Error(signed.error);
 
-    showProgress("Sending your cash-out…");
-    const submitRes = await fetch(`${API_BASE}/withdrawals/submit-tx`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ xdr: signed.signedTxXdr }),
-    });
-    if (cancelled.current) return;
-    const submitResult = await submitRes.json();
-    if (cancelled.current) return;
-    if (!submitRes.ok) {
-      const codes = submitResult.extras?.result_codes;
-      throw new Error(codes ? JSON.stringify(codes) : submitResult.title || submitResult.message || "submission failed");
+      showProgress("Sending your cash-out…");
+      const submitRes = await fetch(`${API_BASE}/withdrawals/submit-tx`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ xdr: signed.signedTxXdr }),
+      });
+      if (cancelled.current) return;
+      const submitResult = await submitRes.json();
+      if (cancelled.current) return;
+      if (!submitRes.ok) {
+        const codes = submitResult.extras?.result_codes;
+        throw new Error(codes ? JSON.stringify(codes) : submitResult.title || submitResult.message || "submission failed");
+      }
+    } finally {
+      signingInFlight.current = false;
     }
   }
 
