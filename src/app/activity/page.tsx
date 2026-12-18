@@ -109,7 +109,7 @@ function ActivityContent() {
       }
       if (!paymentsRes.ok || !pendingRes.ok) {
         consecutiveFailures.current += 1;
-        if (consecutiveFailures.current >= POLL_FAILURE_THRESHOLD) setPollError(true);
+        if (shouldShowPollError(consecutiveFailures.current, POLL_FAILURE_THRESHOLD)) setPollError(true);
         return;
       }
       const paymentsBody: Payment[] = await paymentsRes.json();
@@ -121,7 +121,7 @@ function ActivityContent() {
       setPollError(false);
     } catch {
       consecutiveFailures.current += 1;
-      if (consecutiveFailures.current >= POLL_FAILURE_THRESHOLD) setPollError(true);
+      if (shouldShowPollError(consecutiveFailures.current, POLL_FAILURE_THRESHOLD)) setPollError(true);
     }
   }, [hasAddress, router]);
 
