@@ -10,17 +10,21 @@ import { useBeforeUnload } from "@/lib/use-before-unload";
 type Currency = "XLM" | "USDC";
 type View = "form" | "progress" | "success";
 
+// Upper bound on how long we wait for the merchant to finish the anchor's
+// SEP-24 form while the withdrawal sits in `incomplete`.
+const INCOMPLETE_TIMEOUT_MS = 15 * 60 * 1000;
+
 interface Merchant {
   stellar_base_address: string | null;
 }
 
 const STATUS_COPY: Record<string, [string, string]> = {
-  incomplete: ["Waiting for you to finish the form…", "Complete the details in the popup window."],
+  incomplete: ["Waiting for you to finish the form…", "Complete the details in the partner form window."],
   pending_user_transfer_start: ["Confirm the transfer in your wallet…", ""],
   pending_anchor: ["Your cash-out is processing…", "The partner is handling the transfer."],
   pending_external: ["Your cash-out is processing…", "The partner is handling the transfer."],
   pending_stellar: ["Sending your cash-out…", ""],
-  pending_user: ["Action needed…", "Check the popup window for a next step."],
+  pending_user: ["Action needed…", "Check the partner form window for a next step."],
   on_hold: ["Your cash-out is on hold…", "The partner may need more information."],
 };
 
@@ -63,6 +67,7 @@ export default function CashoutPage() {
   const [status, setStatus] = useState("");
   const [stage, setStage] = useState("");
   const [hint, setHint] = useState("");
+  const [formUrl, setFormUrl] = useState("");
   const [starting, setStarting] = useState(false);
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
 
@@ -158,6 +163,7 @@ export default function CashoutPage() {
   }
 
   async function pollStatus(token: string, id: string) {
+    let incompleteSince: number | null = null;
     while (!cancelled.current) {
       const res = await fetch(`${API_BASE}/withdrawals/status?token=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}`);
       if (cancelled.current) return;
@@ -175,6 +181,16 @@ export default function CashoutPage() {
       if (["error", "expired", "refunded"].includes(txn.status)) {
         showFormError("The cash-out partner could not complete this one. Please try again.");
         return;
+      }
+
+      if (txn.status === "incomplete") {
+        if (incompleteSince === null) incompleteSince = Date.now();
+        if (Date.now() - incompleteSince > INCOMPLETE_TIMEOUT_MS) {
+          showFormError("The partner form wasn't completed in time. Start the cash-out again to get a new form.");
+          return;
+        }
+      } else {
+        incompleteSince = null;
       }
 
       if (txn.status === "pending_user_transfer_start" && !paymentSubmitted.current) {
@@ -203,6 +219,7 @@ export default function CashoutPage() {
     setStarting(true);
     paymentSubmitted.current = false;
     cancelled.current = false;
+    setFormUrl("");
     try {
       setStatus("Connecting your wallet…");
       const { default: freighterApi } = await import("@stellar/freighter-api");
@@ -239,6 +256,14 @@ export default function CashoutPage() {
       const start = await startRes.json();
       if (cancelled.current) return;
       if (!startRes.ok) throw Object.assign(new Error(start.message || "could not start the cash-out"), { code: start.code });
+
+      // The anchor's interactive (SEP-24) form. Opened as a popup, and also
+      // offered as a plain link below in case the browser blocks the popup
+      // (we're past the user gesture by now, so blocking is likely).
+      if (start.url) {
+        setFormUrl(start.url);
+        window.open(start.url, "konfirm-withdraw", "width=460,height=700,noopener,noreferrer");
+      }
 
       await pollStatus(start.token, start.id);
     } catch (err) {
@@ -320,6 +345,16 @@ export default function CashoutPage() {
         <div className="mt-6 space-y-2">
           <p className="text-sm font-medium text-slate-900">{stage}</p>
           {hint && <p className="text-sm text-slate-600">{hint}</p>}
+          {formUrl && (
+            <a
+              href={formUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-sm underline"
+            >
+              Open the partner form
+            </a>
+          )}
         </div>
       )}
 
