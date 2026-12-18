@@ -73,6 +73,22 @@ export function formatUsdc(
 }
 
 /**
+ * Mask an email address for display, keeping only the first character of the
+ * local part and the full domain (e.g. "jane@example.com" -> "j***@example.com").
+ *
+ * Values without a usable "local@domain" shape are fully masked ("***") so
+ * nothing identifying is ever rendered.
+ */
+export function maskEmail(email: string | null | undefined): string {
+  const trimmed = (email || "").trim();
+  const at = trimmed.lastIndexOf("@");
+  if (at <= 0 || at === trimmed.length - 1) return "***";
+  const local = trimmed.slice(0, at);
+  const domain = trimmed.slice(at + 1);
+  return `${local.charAt(0)}***@${domain}`;
+}
+
+/**
  * Single shared timestamp formatter for admin pages. The backend stores
  * timestamps in UTC, so every admin-visible timestamp is pinned to UTC
  * explicitly (rather than implicitly using the viewer's browser-local zone)

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
-import { formatAmount } from '@/lib/format';
+import { formatAmount, maskEmail } from '@/lib/format';
 
 interface Referral {
   id: string;
@@ -147,7 +147,7 @@ export default function ReferralsPage() {
                     <div className="amount" style={{ fontSize: 16 }}>
                       {formatAmount(referral.reward_amount, referral.asset_code)}
                     </div>
-                    <div>{referral.referred_email}</div>
+                    <div>{maskEmail(referral.referred_email)}</div>
                     <div className="from">
                       {referral.status} · {formatDate(referral.createdAt)}
                     </div>
