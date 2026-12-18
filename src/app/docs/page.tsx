@@ -31,7 +31,7 @@ export default function DocsPage() {
 
         <h3 style={{ marginTop: "1.25rem" }}>Payment link</h3>
         <p>
-          A payment link (<code>/links</code>) is a shareable URL that pre-fills a checkout with a fixed or open
+          A payment link (<code>/links</code>) is a shareable URL that pre-fills a checkout with a fixed
           amount, a description, and your Stellar address. Each link has a unique <code>linkId</code> that routes the
           payer to <code>/pay/:linkId</code>.
         </p>
@@ -47,7 +47,7 @@ export default function DocsPage() {
             {[
               ["id", "UUID", "Unique link identifier"],
               ["description", "string | null", "Human-readable label shown to the payer"],
-              ["amount_usdc", "decimal | null", "Fixed amount in USDC; null means open-amount"],
+              ["amount_usdc", "decimal", "Fixed amount, in the link's currency (XLM, USDC, or EURC)"],
               ["asset_code", "string", "Asset expected (default: USDC)"],
               ["active", "boolean", "Whether the link accepts new payments"],
               ["created_at", "ISO 8601", "Creation timestamp (UTC)"],
@@ -106,12 +106,15 @@ export default function DocsPage() {
         <h2>Checkout flow</h2>
         <ol style={{ lineHeight: 1.8 }}>
           <li>
-            Merchant creates a payment link at <code>/new</code> (fixed or open amount, optional description).
+            Merchant creates a payment link at <code>/new</code> (fixed amount, optional description).
           </li>
           <li>
             Merchant shares the link URL (<code>/pay/:linkId</code>) with a payer.
           </li>
-          <li>Payer opens the link, sees the amount and description, and sends USDC to the displayed Stellar address.</li>
+          <li>
+            Payer opens the link, sees the amount and description, and scans the SEP-7 QR code with a Stellar wallet or
+            connects Freighter and approves the payment.
+          </li>
           <li>
             Konfirm watches the Stellar ledger in real time. When the transaction lands and matches the link, it is
             confirmed and appears in the merchant&apos;s <code>/activity</code> dashboard immediately.
