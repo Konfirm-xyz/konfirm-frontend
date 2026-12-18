@@ -6,15 +6,23 @@
  * `Intl.NumberFormat`, instead of manual `toFixed(2)` + hardcoded "$".
  */
 
+import { CURRENCY_DECIMALS, type Currency } from "./amount";
+
 const USDC_CODE = "USDC";
+
+function isStellarAsset(code: string): code is Currency {
+  return Object.prototype.hasOwnProperty.call(CURRENCY_DECIMALS, code);
+}
 
 /**
  * Format a monetary amount for display.
  *
+ * - Stellar assets (XLM, USDC, EURC) are not ISO 4217 currencies. They are
+ *   formatted as decimals at their own precision (see `CURRENCY_DECIMALS`)
+ *   with a manual " <CODE>" suffix. Intl must not see them: it accepts "XLM"
+ *   as a currency and would round it to 2dp with an "XLM " prefix.
  * - ISO 4217 currency codes (e.g. "USD", "EUR", "GBP") use
  *   `Intl.NumberFormat` with `style: "currency"`.
- * - USDC is not an ISO 4217 currency, so it is formatted as a decimal number
- *   with exactly two fraction digits and a manual " USDC" suffix.
  *
  * @param value    The amount to format (string or number).
  * @param currency The currency code (ISO 4217, or "USDC").
@@ -32,13 +40,14 @@ export function formatAmount(
 
   const code = (currency || "").trim().toUpperCase();
 
-  if (code === USDC_CODE) {
+  if (isStellarAsset(code)) {
+    const decimals = CURRENCY_DECIMALS[code];
     const formatted = new Intl.NumberFormat(locale, {
       style: "decimal",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: Math.min(2, decimals),
+      maximumFractionDigits: decimals,
     }).format(safeValue);
-    return `${formatted} ${USDC_CODE}`;
+    return `${formatted} ${code}`;
   }
 
   try {
