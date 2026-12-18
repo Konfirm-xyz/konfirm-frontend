@@ -15,7 +15,7 @@ interface Referral {
 }
 
 interface ReferralsResponse {
-  code: string;
+  code: string | null;
   referrals: Referral[];
   total_earned: number;
   asset_code: string;
@@ -121,17 +121,23 @@ export default function ReferralsPage() {
         <div className="empty">Loading…</div>
       ) : (
         <>
-          <div className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
-            <div className="desc">
-              <div className="from">Your referral code</div>
-              <div className="amount mono" style={{ fontSize: 20, wordBreak: "break-all" }}>{data.code}</div>
+          {data.code ? (
+            <div className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
+              <div className="desc">
+                <div className="from">Your referral code</div>
+                <div className="amount mono" style={{ fontSize: 20, wordBreak: "break-all" }}>{data.code}</div>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <button type="button" className="btn-secondary" onClick={() => void handleCopy()}>
+                  {copied ? 'Copied!' : 'Copy code'}
+                </button>
+              </div>
             </div>
-            <div style={{ marginTop: 12 }}>
-              <button type="button" className="btn-secondary" onClick={() => void handleCopy()}>
-                {copied ? 'Copied!' : 'Copy code'}
-              </button>
+          ) : (
+            <div className="empty">
+              Your referral code isn&apos;t available yet. Contact support@konfirm.xyz and we&apos;ll set it up for you.
             </div>
-          </div>
+          )}
 
           <div className="from" style={{ marginTop: 16 }}>
             Total earned: {formatAmount(data.total_earned, data.asset_code)}
