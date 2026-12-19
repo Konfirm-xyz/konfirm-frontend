@@ -206,110 +206,88 @@ export default function CashoutPage() {
     try {
       setStatus("Connecting your wallet…");
       const { default: freighterApi } = await import("@stellar/freighter-api");
-      const access = await freighterApi.requestAccess();
-      if (cancelled.current) return;
-      if (access.error) throw new Error(access.error);
+      const conn = await freighterApi.isConnected();
+      if (conn.error || conn.isConnected === false) {
+        throw new Error("freighter wallet not available");
+      }
+      const addrRes = await freighterApi.getAddress();
+      if (addrRes.error || !addrRes.address) {
+        throw new Error(addrRes.error || "could not read wallet address");
+      }
+      merchantAddress.current = addrRes.address;
 
-      showProgress("Requesting a secure sign-in…");
-      const challengeRes = await fetch(`${API_BASE}/withdrawals/challenge`, { credentials: "include" });
-      if (cancelled.current) return;
-      const challenge = await challengeRes.json();
-      if (cancelled.current) return;
-      if (!challengeRes.ok) throw Object.assign(new Error(challenge.message || "could not reach the cash-out partner"), { code: challenge.code });
-
-      if (!merchantAddress.current) throw new Error("no Stellar address on file");
-      showProgress("Approve the sign-in in your wallet…");
-      signingInFlight.current = true;
-      const signed = await freighterApi.signTransaction(challenge.xdr, {
-        networkPassphrase: challenge.network_passphrase,
-        address: merchantAddress.current,
-      });
-      signingInFlight.current = false;
-      if (cancelled.current) return;
-      if (signed.error) throw new Error(signed.error);
-
-      showProgress("Starting your cash-out…");
+      setStatus("Starting your cash-out…");
       const startRes = await fetch(`${API_BASE}/withdrawals/start`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currency, signed_challenge: signed.signedTxXdr }),
+        body: JSON.stringify({ currency, account: addrRes.address }),
       });
-      if (cancelled.current) return;
-      const start = await startRes.json();
-      if (cancelled.current) return;
-      if (!startRes.ok) throw Object.assign(new Error(start.message || "could not start the cash-out"), { code: start.code });
+      const startBody = await startRes.json().catch(() => ({}));
+      if (!startRes.ok) {
+        throw Object.assign(new Error(startBody.message || "could not start the cash-out"), { code: startBody.code });
+      }
 
-      await pollStatus(start.token, start.id);
+      if (startBody.url) {
+        window.open(startBody.url, "konfirm-cashout", "width=460,height=700,noopener,noreferrer");
+      }
+
+      showProgress("Waiting for the cash-out partner…");
+      await pollStatus(startBody.token, startBody.id);
     } catch (err) {
       if (cancelled.current) return;
-      signingInFlight.current = false;
       reportError(err, { tags: { flow: "cashout", stage: "start" } });
       showFormError(friendlyMessage(err));
-    } finally {
-      signingInFlight.current = false;
-      if (!cancelled.current) setStarting(false);
     }
   }
 
-  if (!resolved) return null;
+  if (!resolved) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-16">
+        <p className="text-sm text-slate-500">Loading…</p>
+      </main>
+    );
+  }
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
-      <h1 className="text-2xl font-semibold">Cash out</h1>
+    <main className="mx-auto max-w-xl px-4 py-16">
+      <h1 className="text-2xl font-semibold text-slate-900">Cash out</h1>
       <p className="mt-2 text-sm text-slate-600">
-        Convert your balance to {currency} and send it to your wallet.
+        Convert your balance to {currency} and send it to your Stellar wallet.
       </p>
 
       {view === "form" && (
         <div className="mt-8 space-y-6">
           <div>
-            <label className="block text-sm font-medium text-slate-700" htmlFor="currency">Currency</label>
+            <label htmlFor="currency" className="block text-sm font-medium text-slate-700">
+              Currency
+            </label>
             <select
               id="currency"
-              className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as Currency)}
-              disabled={starting}
+              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="XLM">XLM</option>
               <option value="USDC">USDC</option>
             </select>
-            <p className="mt-2 text-xs text-slate-500">
-              EURC cash-out isn&apos;t supported yet — our testnet cash-out partner only settles XLM and USDC.
-              If you&apos;ve accepted EURC payments, hold them for now; EURC cash-out will be added once the
-              partner supports it. See the{" "}
-              <Link href="/docs" className="underline">
-                docs
-              </Link>{" "}
-              for details.
-            </p>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Amount</label>
-            <p className="mt-2 text-xs text-slate-500">
-              Cash-outs are limited to 1–10 units per request on testnet.
-            </p>
-          </div>
-
-          {(status || missingAddressStatus) && (
-            <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-              {status || missingAddressStatus}
-            </p>
+          {missingAddressStatus && (
+            <p className="text-sm text-amber-700">{missingAddressStatus}</p>
           )}
-
           {freighterAvailable === false && (
-            <p className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-700">
-              Freighter isn't available in this browser. Install it to continue.
+            <p className="text-sm text-amber-700">
+              Freighter wallet not detected. Install it to continue.
             </p>
           )}
+          {status && <p className="text-sm text-red-600">{status}</p>}
 
           <button
             type="button"
             onClick={handleStart}
-            disabled={starting || !merchant?.stellar_base_address || freighterAvailable === false}
-            className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            disabled={starting || !!missingAddressStatus}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {starting ? "Starting…" : "Start cash-out"}
           </button>
@@ -317,7 +295,7 @@ export default function CashoutPage() {
       )}
 
       {view === "progress" && (
-        <div className="mt-6 space-y-2">
+        <div className="mt-8 space-y-2">
           <p className="text-sm font-medium text-slate-900">{stage}</p>
           {hint && <p className="text-sm text-slate-600">{hint}</p>}
         </div>
@@ -325,21 +303,9 @@ export default function CashoutPage() {
 
       {view === "success" && (
         <div className="mt-8 space-y-4">
-          <p className="text-sm font-medium text-green-700">Cash-out complete.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setView("form");
-              setStatus("");
-              setStarting(false);
-              inFlight.current = false;
-            }}
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Start another
-          </button>
-          <Link className="text-sm underline" href="/activity">
-            View your activity
+          <p className="text-sm font-medium text-emerald-700">Cash-out complete.</p>
+          <Link href="/dashboard" className="text-sm text-slate-700 underline">
+            Back to dashboard
           </Link>
         </div>
       )}

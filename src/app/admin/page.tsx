@@ -23,6 +23,12 @@ function formatDate(value: string): string {
   return date.toLocaleString();
 }
 
+function dayLabel(date: string): string {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 // A small hand-rolled SVG area chart — this app has no charting dependency,
 // and one 7-point series doesn't need one. Real values in, real path out;
 // nothing here is decorative.

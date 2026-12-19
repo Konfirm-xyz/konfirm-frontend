@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { reportError } from "@/lib/report-error";
 
 // NOTE: This boundary wraps admin/*/page.tsx and nested segments, but NOT
 // admin/layout.tsx itself. A synchronous throw inside the admin layout's
@@ -17,14 +18,14 @@ export default function AdminError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    reportError(error);
   }, [error]);
 
   return (
     <div className="empty" role="alert">
       <h1>Admin error</h1>
       <p>Something went wrong loading this admin page.</p>
-      <button type="button" className="btn-secondary" onClick={() => reset()}>
+      <button type="button" className="primary" onClick={() => reset()}>
         Try again
       </button>
       <p>
