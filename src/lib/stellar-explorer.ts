@@ -1,4 +1,4 @@
-const DEFAULT_NETWORK = "public";
+const DEFAULT_NETWORK = "testnet";
 
 export type ExplorerKind = "contract" | "account" | "tx";
 
