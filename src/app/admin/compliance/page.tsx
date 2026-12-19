@@ -1,12 +1,10 @@
 "use client";
 import LoadingSpinner from "@/components/LoadingSpinner";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { formatUtcTimestamp } from "@/lib/format";
-
-type RiskTier = "unverified" | "standard" | "established" | "enterprise";
 
 interface BlockedAddress {
   id: string;
@@ -16,6 +14,7 @@ interface BlockedAddress {
 }
 
 const REASON_MAX_LENGTH = 500;
+const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
 
 function formatDate(iso: string): string {
   return formatUtcTimestamp(iso);
@@ -31,6 +30,10 @@ export default function AdminCompliancePage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(false);
+  const [newAddress, setNewAddress] = useState("");
+  const [newReason, setNewReason] = useState("");
+  const [blocking, setBlocking] = useState(false);
+  const [blockError, setBlockError] = useState("");
 
   async function load() {
     const result = await apiFetch<BlockedAddress[]>("/admin/compliance/blocked-addresses");
@@ -48,6 +51,39 @@ export default function AdminCompliancePage() {
       await load();
     })();
   }, []);
+
+  async function handleBlock(e: FormEvent) {
+    e.preventDefault();
+    if (blocking) return;
+    const address = newAddress.trim().toUpperCase();
+    const reason = newReason.trim();
+    if (!STELLAR_ADDRESS_RE.test(address)) {
+      setBlockError("Enter a valid Stellar address (G followed by 55 characters).");
+      return;
+    }
+    if (!reason) {
+      setBlockError("A reason is required.");
+      return;
+    }
+    if (reason.length > REASON_MAX_LENGTH) {
+      setBlockError(`Reason must be ${REASON_MAX_LENGTH} characters or fewer (was ${reason.length}).`);
+      return;
+    }
+    if (!window.confirm(`Block ${address}? Payments from this address will be held for review.`)) return;
+
+    setBlocking(true);
+    setBlockError("");
+    const result = await apiPost("/admin/compliance/blocked-addresses", { stellar_address: address, reason });
+    if (result.ok) {
+      setNewAddress("");
+      setNewReason("");
+      await load();
+    } else {
+      reportError("admin.compliance.block", { message: result.message });
+      setBlockError(result.message || "Could not block this address.");
+    }
+    setBlocking(false);
+  }
 
   async function handleUnblock(entry: BlockedAddress) {
     if (!window.confirm(`Unblock ${entry.stellar_address}?`)) return;
@@ -80,6 +116,41 @@ export default function AdminCompliancePage() {
   return (
     <div>
       <h1>Compliance</h1>
+
+      <div className="admin-section">
+        <h2>Block an address</h2>
+        <form onSubmit={handleBlock} className="admin-inline-form" noValidate>
+          <div className="field">
+            <label htmlFor="block-address">Stellar address</label>
+            <input
+              id="block-address"
+              type="text"
+              placeholder="G…"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              maxLength={56}
+              value={newAddress}
+              onChange={(e) => setNewAddress(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="block-reason">Reason</label>
+            <input
+              id="block-reason"
+              type="text"
+              required
+              maxLength={REASON_MAX_LENGTH}
+              value={newReason}
+              onChange={(e) => setNewReason(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="primary" disabled={blocking}>
+            {blocking ? "Blocking…" : "Block"}
+          </button>
+        </form>
+        {blockError && <div className="form-error" role="alert">{blockError}</div>}
+      </div>
 
       <div className="admin-section">
         {loading ? (
