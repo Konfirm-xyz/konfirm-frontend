@@ -54,9 +54,11 @@ export function useCheckoutMessages(): (key: CheckoutMessageKey, vars?: Record<s
   }, []);
 
   return (key: CheckoutMessageKey, vars?: Record<string, string>) => {
-    const raw = (msgs ?? enMessages.checkout)[key] as string;
+    // Fall back to the English string per-key when the loaded locale is
+    // missing that specific key, not only when the whole locale hasn't loaded.
+    const raw = ((msgs?.[key] ?? enMessages.checkout[key]) as string);
     if (!vars) return raw;
-    return Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, v), raw);
+    return Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v), raw);
   };
 }
 
