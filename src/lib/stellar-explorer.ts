@@ -1,27 +1,28 @@
-// Single source of truth for building stellar.expert explorer links.
-//
-// Both the Blockchain and Treasury admin pages used to hardcode the
-// "testnet" segment of this URL, which meant every explorer link would
-// silently point at the wrong network's explorer once the backend is
-// pointed at mainnet. Callers should pass the network reported by the
-// backend (e.g. `BlockchainStatus.network`) wherever it's available.
-const DEFAULT_NETWORK = "testnet";
+const DEFAULT_NETWORK = "public";
 
-export function explorerUrl(id: string, network?: string | null): string {
-  const net = network || DEFAULT_NETWORK;
-  return `https://stellar.expert/explorer/${net}/contract/${encodeURIComponent(id)}`;
+export type ExplorerKind = "contract" | "account" | "tx";
+
+function normalizeNetwork(network?: string | null): string {
+  return network && network.trim() ? network.trim() : DEFAULT_NETWORK;
 }
 
-// For a signer/account address, not a contract — admin/treasury/page.tsx
-// used to call explorerUrl(id, "account", network), a 3rd arg this
-// function never had, which silently discarded the real network and
-// built a broken /contract/account/<id> URL. Use this instead.
-export function explorerAccountUrl(id: string, network?: string | null): string {
-  const net = network || DEFAULT_NETWORK;
-  return `https://stellar.expert/explorer/${net}/account/${encodeURIComponent(id)}`;
+export function explorerUrl(
+  id: string,
+  network?: string | null,
+  kind: ExplorerKind = "contract",
+): string {
+  const net = normalizeNetwork(network);
+  return `https://stellar.expert/explorer/${net}/${kind}/${encodeURIComponent(id)}`;
+}
+
+export function explorerContractUrl(id: string, network?: string | null): string {
+  return explorerUrl(id, network, "contract");
+}
+
+export function explorerAccountUrl(address: string, network?: string | null): string {
+  return explorerUrl(address, network, "account");
 }
 
 export function explorerTxUrl(hash: string, network?: string | null): string {
-  const net = network || DEFAULT_NETWORK;
-  return `https://stellar.expert/explorer/${net}/tx/${encodeURIComponent(hash)}`;
+  return explorerUrl(hash, network, "tx");
 }
