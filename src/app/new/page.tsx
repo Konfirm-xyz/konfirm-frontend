@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiPost } from "@/lib/api";
+import { loginUrl } from "@/lib/login-url";
 import { reportError } from "@/lib/report-error";
 import { useRequireAuth } from "@/lib/useAuth";
 import { CURRENCY_DECIMALS, CURRENCY_SYMBOLS, parseAmount, type Currency } from "@/lib/amount";
@@ -158,7 +159,7 @@ export default function NewPaymentPage() {
           // Preserve the in-progress form so nothing is lost across re-login.
           writeDraft({ amount, currency, description });
           setStatus("Your session has expired — please log in again. Your draft has been saved.");
-          router.push("/login?returnTo=%2Fnew");
+          router.push(loginUrl("/new"));
           return;
         }
         const bodyMessage = (result.body as { message?: unknown } | null)?.message;
