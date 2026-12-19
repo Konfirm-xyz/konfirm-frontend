@@ -70,4 +70,39 @@ describe("AdminTreasuryPage propose flow", () => {
     expect(calledUrls).toContain("/api/backend/admin/treasury/settlements/propose");
     expect(calledUrls).toContain("/api/backend/admin/treasury/settlements/submit");
   });
+
+  it("gates Approve and Execute buttons based on settlement status and approvals", async () => {
+    const settlements = [
+      { id: "1", merchant_address: "GM1", amount_usdc: "10", status: "pending", approvals_count: 1 },
+      { id: "2", merchant_address: "GM2", amount_usdc: "20", status: "pending", approvals_count: 2 },
+      { id: "3", merchant_address: "GM3", amount_usdc: "30", status: "executed", approvals_count: 2 },
+    ];
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/admin/treasury/status")) return Promise.resolve(jsonResponse(STATUS));
+      if (url.endsWith("/admin/treasury/settlements")) return Promise.resolve(jsonResponse(settlements));
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<AdminTreasuryPage />);
+
+    await waitFor(() => expect(screen.getByText("GM1")).toBeInTheDocument());
+
+    const rows = screen.getAllByRole("row");
+    // rows[0] is the header row; data rows follow.
+    const pendingUnder = rows[1];
+    const pendingAt = rows[2];
+    const executed = rows[3];
+
+    expect(pendingUnder.querySelectorAll("button")).toHaveLength(1);
+    expect(pendingUnder.textContent).toContain("Approve");
+    expect(pendingUnder.textContent).not.toContain("Execute");
+
+    expect(pendingAt.querySelectorAll("button")).toHaveLength(2);
+    expect(pendingAt.textContent).toContain("Approve");
+    expect(pendingAt.textContent).toContain("Execute");
+
+    expect(executed.querySelectorAll("button")).toHaveLength(0);
+    expect(executed.textContent).toContain("—");
+  });
 });
