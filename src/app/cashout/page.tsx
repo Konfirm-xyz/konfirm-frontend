@@ -255,94 +255,87 @@ export default function CashoutPage() {
   if (!resolved) return null;
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
-      <h1 className="text-2xl font-semibold">Cash out</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        Convert your balance to {currency} and send it to your wallet.
-      </p>
+    <div className="page-center">
+      <div className="card">
+        <div className="brand" style={{ marginBottom: 24 }}>
+          <span className="mark">✓</span> Konfirm
+        </div>
+        <h1>Cash out</h1>
+        <p className="sub">Convert your balance to {currency} and send it to your wallet.</p>
 
-      {view === "form" && (
-        <div className="mt-8 space-y-6">
+        {view === "form" && (
           <div>
-            <label className="block text-sm font-medium text-slate-700" htmlFor="currency">Currency</label>
-            <select
-              id="currency"
-              className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
-              disabled={starting}
+            <div className="field">
+              <label htmlFor="currency">Currency</label>
+              <select
+                id="currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as Currency)}
+                disabled={starting}
+              >
+                <option value="XLM">XLM</option>
+                <option value="USDC">USDC</option>
+              </select>
+              <p className="sub">
+                EURC cash-out isn&apos;t supported yet — our testnet cash-out partner only settles XLM and USDC.
+                If you&apos;ve accepted EURC payments, hold them for now; EURC cash-out will be added once the
+                partner supports it. See the <Link href="/docs">docs</Link> for details.
+              </p>
+            </div>
+
+            <div className="field">
+              <label>Amount</label>
+              <p className="sub">Cash-outs are limited to 1–10 units per request on testnet.</p>
+            </div>
+
+            <button
+              type="button"
+              className="primary"
+              onClick={handleStart}
+              disabled={starting || !merchant?.stellar_base_address || freighterAvailable === false}
             >
-              <option value="XLM">XLM</option>
-              <option value="USDC">USDC</option>
-            </select>
-            <p className="mt-2 text-xs text-slate-500">
-              EURC cash-out isn&apos;t supported yet — our testnet cash-out partner only settles XLM and USDC.
-              If you&apos;ve accepted EURC payments, hold them for now; EURC cash-out will be added once the
-              partner supports it. See the{" "}
-              <Link href="/docs" className="underline">
-                docs
-              </Link>{" "}
-              for details.
-            </p>
-          </div>
+              {starting ? "Starting…" : "Start cash-out"}
+            </button>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Amount</label>
-            <p className="mt-2 text-xs text-slate-500">
-              Cash-outs are limited to 1–10 units per request on testnet.
-            </p>
-          </div>
-
-          {(status || missingAddressStatus) && (
-            <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className={`status${status || missingAddressStatus ? " error" : ""}`} role="alert">
               {status || missingAddressStatus}
-            </p>
-          )}
+            </div>
+            {freighterAvailable === false && (
+              <div className="status error" role="alert">
+                Freighter isn&apos;t available in this browser. Install it to continue.
+              </div>
+            )}
+          </div>
+        )}
 
-          {freighterAvailable === false && (
-            <p className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-700">
-              Freighter isn't available in this browser. Install it to continue.
-            </p>
-          )}
+        {view === "progress" && (
+          <div className="status" role="status">
+            <strong>{stage}</strong>
+            {hint && <p>{hint}</p>}
+          </div>
+        )}
 
-          <button
-            type="button"
-            onClick={handleStart}
-            disabled={starting || !merchant?.stellar_base_address || freighterAvailable === false}
-            className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {starting ? "Starting…" : "Start cash-out"}
-          </button>
-        </div>
-      )}
-
-      {view === "progress" && (
-        <div className="mt-6 space-y-2">
-          <p className="text-sm font-medium text-slate-900">{stage}</p>
-          {hint && <p className="text-sm text-slate-600">{hint}</p>}
-        </div>
-      )}
-
-      {view === "success" && (
-        <div className="mt-8 space-y-4">
-          <p className="text-sm font-medium text-green-700">Cash-out complete.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setView("form");
-              setStatus("");
-              setStarting(false);
-              inFlight.current = false;
-            }}
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Start another
-          </button>
-          <Link className="text-sm underline" href="/activity">
-            View your activity
-          </Link>
-        </div>
-      )}
-    </main>
+        {view === "success" && (
+          <div>
+            <div className="status" role="status">Cash-out complete.</div>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setView("form");
+                setStatus("");
+                setStarting(false);
+                inFlight.current = false;
+              }}
+            >
+              Start another
+            </button>
+            <div className="footer">
+              <Link href="/activity">View your activity</Link>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
