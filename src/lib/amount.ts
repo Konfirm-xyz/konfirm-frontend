@@ -85,3 +85,11 @@ export function amountPlaceholder(currency: Currency): string {
 }
 
 export const CURRENCY_SYMBOLS: Record<Currency, string> = { XLM: "", USDC: "$", EURC: "€" };
+
+/**
+ * Currencies the app renders that are not valid ISO 4217 codes, so
+ * Intl.NumberFormat's currency style would throw for them. formatAmount
+ * fast-paths these to plain decimal-plus-code formatting instead of relying
+ * on a thrown-and-caught exception for expected control flow (#307).
+ */
+export const NON_ISO_CURRENCIES: ReadonlySet<string> = new Set(["XLM", "EURC"]);

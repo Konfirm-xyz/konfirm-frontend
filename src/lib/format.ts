@@ -9,15 +9,23 @@
 const USDC_CODE = "USDC";
 
 /**
+ * App currencies that are not ISO 4217 codes. `Intl.NumberFormat`'s currency
+ * style throws a RangeError for these, so they are formatted directly as a
+ * decimal number with a manual code suffix instead of relying on the
+ * try/catch fallback for expected control flow.
+ */
+const NON_ISO_CURRENCIES = new Set([USDC_CODE, "XLM", "EURC"]);
+
+/**
  * Format a monetary amount for display.
  *
  * - ISO 4217 currency codes (e.g. "USD", "EUR", "GBP") use
  *   `Intl.NumberFormat` with `style: "currency"`.
- * - USDC is not an ISO 4217 currency, so it is formatted as a decimal number
- *   with exactly two fraction digits and a manual " USDC" suffix.
+ * - Non-ISO app currencies (USDC, XLM, EURC) are formatted as a decimal number
+ *   with exactly two fraction digits and a manual " <CODE>" suffix.
  *
  * @param value    The amount to format (string or number).
- * @param currency The currency code (ISO 4217, or "USDC").
+ * @param currency The currency code (ISO 4217, or "USDC"/"XLM"/"EURC").
  * @param locale   Optional BCP 47 locale. Defaults to `undefined`, which lets
  *                 `Intl.NumberFormat` use the runtime/browser locale.
  * @returns The formatted amount string.
@@ -32,13 +40,13 @@ export function formatAmount(
 
   const code = (currency || "").trim().toUpperCase();
 
-  if (code === USDC_CODE) {
+  if (NON_ISO_CURRENCIES.has(code)) {
     const formatted = new Intl.NumberFormat(locale, {
       style: "decimal",
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(safeValue);
-    return `${formatted} ${USDC_CODE}`;
+    return `${formatted} ${code}`;
   }
 
   try {

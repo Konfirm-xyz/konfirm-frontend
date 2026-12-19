@@ -50,6 +50,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const alreadyConfirmed = useRef(false);
   const sharedMuxedId = useRef<string | null>(null);
   const connectInFlight = useRef(false);
+  const cancelledRef = useRef(false);
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -61,11 +62,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     : "";
 
   function setStatusMsg(msg: string, isError = false) {
+    if (cancelledRef.current) return;
     setStatus(msg);
     setStatusIsError(isError);
   }
 
   function showSuccess(payment: ConfirmedPayment) {
+    if (cancelledRef.current) return;
     if (alreadyConfirmed.current) return; // either path can win; only act on the first
     alreadyConfirmed.current = true;
     setConfirmed(payment);
@@ -81,10 +84,12 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     intervalMs: number,
   ): Promise<ConfirmedPayment | null> {
     for (let i = 0; i < attempts; i++) {
-      if (alreadyConfirmed.current) return null;
+      if (cancelledRef.current || alreadyConfirmed.current) return null;
       const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
+      if (cancelledRef.current) return null;
       if (res.ok) {
         const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
+        if (cancelledRef.current) return null;
         if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
       }
       await new Promise((r) => setTimeout(r, intervalMs));
@@ -122,14 +127,17 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     try {
       const res = await fetch(`${API_BASE}/payments/pay-uri?linkId=${linkId}&muxed_id=${muxedId}`);
       const body = await res.json();
+      if (cancelledRef.current) return;
       if (!res.ok) throw new Error(body.message || "could not build a payment request");
       const qr = qrcode(0, "M");
       qr.addData(body.uri);
       qr.make();
+      if (cancelledRef.current) return;
       setQrSvg(qr.createSvgTag(5, 8));
       setQrUri(body.uri);
     } catch (err) {
       reportError("checkout: QR setup failed", err);
+      if (cancelledRef.current) return;
       setShowQr(false);
     }
   }
@@ -188,17 +196,6 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       if (result) {
         showSuccess(result);
       } else {
-        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, and you can close this page.", true);
-      }
-    } catch (err) {
-      console.error("[konfirm checkout]", err);
-      setStatusMsg(friendlyMessage(err), true);
-    } finally {
-      connectInFlight.current = false;
-      setConnecting(false);
-    }
-  }
+        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, 
 
-  // … rest of component unchanged …
-  return null;
-}
+/* … truncated 310 chars — edit only what you need near the top … */
