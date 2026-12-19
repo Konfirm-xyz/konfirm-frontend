@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
+import { isErrorReportingEnabled, reportError } from '@/lib/error-reporter';
 
 /**
  * Root error boundary. Catches render-time crashes that escape the route-level
- * `error.tsx` (e.g. failures in the root layout). Reports the error to the
- * backend logging endpoint so the team is notified without the affected user
- * having to report it, then renders a minimal recovery UI.
+ * `error.tsx` (e.g. failures in the root layout). Reports the error via
+ * `@/lib/error-reporter` (a no-op unless NEXT_PUBLIC_ERROR_REPORT_ENDPOINT is
+ * set), then renders a minimal recovery UI.
  */
 export default function GlobalError({
   error,
@@ -16,7 +17,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    reportClientError(error, { boundary: 'global-error' });
+    reportError(error, 'global-error-boundary');
   }, [error]);
 
   return (
@@ -39,8 +40,9 @@ export default function GlobalError({
             Something went wrong
           </h1>
           <p style={{ maxWidth: '32rem', color: '#555' }}>
-            An unexpected error occurred. Our team has been notified. Please try
-            again, and if the problem persists, contact support.
+            An unexpected error occurred.
+            {isErrorReportingEnabled() ? ' Our team has been notified.' : ''} Please
+            try again, and if the problem persists, contact support.
           </p>
           {error.digest ? (
             <p style={{ fontSize: '0.75rem', color: '#888' }}>
@@ -66,39 +68,3 @@ export default function GlobalError({
   );
 }
 
-function reportClientError(
-  error: Error & { digest?: string },
-  context: Record<string, unknown>,
-) {
-  try {
-    const payload = JSON.stringify({
-      message: error?.message ?? String(error),
-      stack: error?.stack ?? null,
-      digest: error?.digest ?? null,
-      url: typeof window !== 'undefined' ? window.location.href : null,
-      userAgent:
-        typeof navigator !== 'undefined' ? navigator.userAgent : null,
-      timestamp: new Date().toISOString(),
-      ...context,
-    });
-
-    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-      navigator.sendBeacon(
-        '/api/client-errors',
-        new Blob([payload], { type: 'application/json' }),
-      );
-      return;
-    }
-
-    void fetch('/api/client-errors', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload,
-      keepalive: true,
-    }).catch(() => {
-      /* reporting must never throw */
-    });
-  } catch {
-    /* reporting must never throw */
-  }
-}
