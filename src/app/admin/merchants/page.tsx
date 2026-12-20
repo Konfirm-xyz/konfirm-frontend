@@ -170,8 +170,7 @@ export default function AdminMerchantsPage() {
     const reason = promptForReason("change this merchant's tier", setError);
     if (reason === null) return;
 
-    inFlight.current = true;
-    setPendingId(merchant.id);
+    markPending(merchant.id, true);
     setError("");
     const result = await apiPatch(`/admin/merchants/${merchant.id}/tier`, { risk_tier: riskTier, reason });
     if (result.ok) {
@@ -181,6 +180,41 @@ export default function AdminMerchantsPage() {
       setError(result.message || "Could not change this merchant's tier.");
     }
     markPending(merchant.id, false);
+  }
+
+  async function openPreview(merchant: Merchant) {
+    if (inFlight.current.has(merchant.id)) return;
+    // Open the tab synchronously (inside the click) so popup blockers allow it;
+    // navigate it once the token arrives.
+    const win = window.open("", "_blank");
+    if (!win) {
+      setError("Popup blocked — allow popups for this site to open the preview.");
+      return;
+    }
+    win.opener = null;
+    markPending(merchant.id, true);
+    setError("");
+    const result = await apiPost<{ preview_url: string }>(`/admin/merchants/${merchant.id}/preview-token`);
+    markPending(merchant.id, false);
+    let url: URL | null = null;
+    if (result.ok && result.data?.preview_url) {
+      try {
+        url = new URL(result.data.preview_url, window.location.origin);
+      } catch {
+        url = null;
+      }
+    }
+    if (!url || url.origin !== window.location.origin || !url.pathname.startsWith("/admin/merchant-preview")) {
+      win.close();
+      if (result.ok) {
+        setError("Refused to open an unexpected preview URL.");
+      } else {
+        reportError("admin.merchant.preview", { merchantId: merchant.id, message: result.message });
+        setError(result.message || "Could not open a preview for this merchant.");
+      }
+      return;
+    }
+    win.location.href = url.href;
   }
 
   const q = search.trim().toLowerCase();
@@ -261,7 +295,15 @@ export default function AdminMerchantsPage() {
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          disabled={pendingId === m.id}
+                          disabled={pendingIds.has(m.id)}
+                          onClick={() => openPreview(m)}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={pendingIds.has(m.id)}
                           onClick={() => sendPasswordReset(m)}
                         >
                           Send reset
@@ -269,7 +311,7 @@ export default function AdminMerchantsPage() {
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          disabled={pendingId === m.id}
+                          disabled={pendingIds.has(m.id)}
                           onClick={() => toggleStatus(m)}
                         >
                           {m.status === "suspended" ? "Reactivate" : "Suspend"}
