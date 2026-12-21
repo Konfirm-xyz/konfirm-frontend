@@ -1,14 +1,14 @@
 // Every backend call goes through the same-origin proxy configured in
-// next.config.ts — never a direct cross-origin call to the NestJS server.
+// next.config.mjs — never a direct cross-origin call to the NestJS server.
 //
-// COOKIE-FIDELITY NOTE (see next.config.ts): the proxy's ability to forward
+// COOKIE-FIDELITY NOTE (see next.config.mjs): the proxy's ability to forward
 // multiple `Set-Cookie` headers (and comma-containing attributes like
 // `Expires`) unmangled is a property of Next's current external-rewrite
 // implementation (raw Node HTTP-level proxying), NOT a documented Next.js
 // contract. If the proxy is ever migrated to a Route Handler / `fetch()`-based
 // pattern, that path coalesces `Set-Cookie` via the Fetch `Headers`
 // abstraction and requires an explicit `splitCookiesString()` workaround.
-// The regression check for this lives in `src/lib/api.cookie-fidelity.test.ts`.
+// The regression check for this lives in `e2e/cookie-fidelity.spec.ts`.
 export const API_BASE = "/api/backend";
 
 interface ApiSuccess<T> {
@@ -106,7 +106,9 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
     // A 401 means the session expired mid-session. Surface it explicitly via
     // the app-wide event (root listener shows the banner + redirects) and use
     // consistent copy instead of a generic "request failed (401)" string.
-    if (res.status === 401) {
+    // Exception: a 401 from the login endpoint means bad credentials, not an
+    // expired session, so it keeps the backend's message for inline display.
+    if (res.status === 401 && path !== "/auth/login") {
       notifySessionExpired(path);
       return { ok: false, status: res.status, message: SESSION_EXPIRED_MESSAGE, body: parsed };
     }
@@ -166,13 +168,14 @@ export function extractTotal(body: unknown): number | null {
   return null;
 }
 
-// Client-side search over an already-loaded page of rows is misleading: a
-// match on a row that lives on a later page is silently missed. The admin
-// list pages (Wallets/Users/Merchants per #243, Payments per #342) share
-// this helper so their empty state can honestly say the search only covers
-// the rows loaded so far, rather than implying "no results exist".
-export function loadedOnlySearchHint(query: string, loadedCount: number): string | null {
-  const q = query.trim();
-  if (!q) return null;
-  return `No matches in the ${loadedCount} loaded row${loadedCount === 1 ? "" : "s"}. Search only covers rows loaded so far — load more to widen the search.`;
+// The admin list pages (Wallets, Users, Merchants) filter client-side over
+// only the rows loaded so far. When a search has no local match but more
+// rows exist on the server (`hasMore`), the definitive "No … match" copy is
+// misleading — this helper returns an honest hint instead. Callers render it
+// in the empty-state branch when `hasMore` is true, falling back to their
+// existing copy once everything is loaded.
+export function loadedOnlySearchHint(query: string, loadedCount: number): string {
+  const trimmed = query.trim();
+  const scope = loadedCount === 1 ? "1 loaded row" : `${loadedCount} loaded rows`;
+  return `No match for "${trimmed}" in the ${scope}. More rows exist on the server — load more to search them.`;
 }

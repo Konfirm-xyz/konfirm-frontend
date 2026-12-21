@@ -1,10 +1,12 @@
 "use client";
 import LoadingSpinner from "@/components/LoadingSpinner";
 
-import { useEffect, useState } from "react";
-import { API_BASE, apiPatch } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { apiGet, apiPatch } from "@/lib/api";
 import { formatAmount, formatUtcTimestamp } from "@/lib/format";
 import { reportError } from "@/lib/report-error";
+import { explorerTxUrl } from "@/lib/stellar-explorer";
+import { HOLD_REASONS } from "@/lib/hold-reasons";
 
 type PaymentStatus = "paid" | "held" | "disputed";
 
@@ -23,18 +25,6 @@ interface Payment {
 
 const STATUS_OPTIONS: PaymentStatus[] = ["paid", "held", "disputed"];
 const REASON_MAX_LENGTH = 500;
-
-// Why the reconciler held a payment, in plain words for the reviewer.
-const FLAG_LABEL: Record<string, string> = {
-  no_session: "No payment link matched",
-  amount_mismatch: "Amount differs from the link",
-  asset_mismatch: "Different asset from the link",
-  issuer_mismatch: "Asset issuer doesn't match (possible fake token)",
-  link_inactive: "Link was deactivated",
-  no_fixed_amount: "Open-amount link (not checkable)",
-  blocked_address: "Payer is blocked",
-  fee_leg_missing: "Platform fee not included",
-};
 
 function formatDate(iso: string): string {
   return formatUtcTimestamp(iso);
@@ -61,55 +51,94 @@ export default function AdminPaymentsPage() {
   const [error, setError] = useState("");
   const [total, setTotal] = useState<number | null>(null);
 
-  async function fetchPage(status: string, offset: number, query: string): Promise<Payment[]> {
-    const params = new URLSearchParams();
-    if (status) params.set("status", status);
-    if (query) params.set("search", query);
-    params.set("limit", String(PAGE_SIZE));
-    params.set("offset", String(offset));
-    const res = await fetch(`${API_BASE}/admin/payments?${params.toString()}`, { credentials: "include" });
-    if (!res.ok) return [];
-    const body = await res.json();
-    if (Array.isArray(body)) {
-      setTotal(null);
-      return body;
+  const [loadError, setLoadError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const requestIdRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+
+  type PageResult = { ok: true; items: Payment[]; total: number | null } | { ok: false; message: string };
+
+  async function fetchPage(status: string, offset: number, query: string): Promise<PageResult> {
+    try {
+      const result = await apiGet<Payment[] | { items?: Payment[]; total?: number }>("/admin/payments", {
+        status: status || undefined,
+        search: query || undefined,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      if (!result.ok) return { ok: false, message: result.message };
+      const body = result.data;
+      if (Array.isArray(body)) return { ok: true, items: body, total: null };
+      if (!body || typeof body !== "object") return { ok: false, message: "Unexpected response from server." };
+      return {
+        ok: true,
+        items: Array.isArray(body.items) ? body.items : [],
+        total: typeof body.total === "number" ? body.total : null,
+      };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : "Network error." };
     }
-    setTotal(typeof body.total === "number" ? body.total : null);
-    return Array.isArray(body.items) ? body.items : [];
   }
 
-  async function load(status: string, query: string) {
-    setLoading(true);
-    setPayments(await fetchPage(status, 0, query));
+  // Reload the first page. The initial load shows the spinner; later reloads
+  // (search/filter/after an action) keep the table mounted. A request id
+  // guard drops responses that resolve after a newer request was started.
+  async function reload(status: string, query: string) {
+    const id = ++requestIdRef.current;
+    if (hasLoadedRef.current) setRefreshing(true);
+    else setLoading(true);
+    const result = await fetchPage(status, 0, query);
+    if (id !== requestIdRef.current) return;
+    if (result.ok) {
+      setPayments(result.items);
+      setTotal(result.total);
+      setLoadError(false);
+    } else {
+      reportError("admin-payments.load", { message: result.message });
+      setPayments([]);
+      setTotal(null);
+      setLoadError(true);
+    }
+    setLoadMoreError("");
+    hasLoadedRef.current = true;
     setLoading(false);
-  }
-
-  // Refetch without unmounting the table so the scroll position is preserved.
-  async function refresh(status: string, query: string) {
-    setRefreshing(true);
-    setPayments(await fetchPage(status, 0, query));
     setRefreshing(false);
   }
 
   async function loadMore() {
+    const id = requestIdRef.current;
     setLoadingMore(true);
-    const next = await fetchPage(filter, payments.length, search.trim());
-    setPayments((prev) => [...prev, ...next]);
+    setLoadMoreError("");
+    const result = await fetchPage(filter, payments.length, debouncedSearch);
+    if (id === requestIdRef.current) {
+      if (result.ok) {
+        setPayments((prev) => [...prev, ...result.items]);
+        setTotal(result.total);
+      } else {
+        setLoadMoreError(result.message || "Could not load more payments.");
+      }
+    }
     setLoadingMore(false);
   }
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
     sessionStorage.setItem("admin-payments-filter", filter);
     (async () => {
-      await load(filter, search.trim());
+      await reload(filter, debouncedSearch);
     })();
-  }, [filter, search]);
+  }, [filter, debouncedSearch]);
 
   async function changeStatus(payment: Payment, status: PaymentStatus) {
     if (status === payment.status) return;
 
     const flagDescription = payment.flag_reason
-      ? FLAG_LABEL[payment.flag_reason] ?? payment.flag_reason
+      ? HOLD_REASONS[payment.flag_reason]?.adminLabel ?? payment.flag_reason
       : null;
     const consequence =
       status === "paid" && (payment.status === "disputed" || payment.status === "held")
@@ -135,7 +164,7 @@ export default function AdminPaymentsPage() {
     setError("");
     const result = await apiPatch(`/admin/payments/${payment.id}/status`, { status, reason: reason.trim() });
     if (result.ok) {
-      await refresh(filter, search.trim());
+      await reload(filter, debouncedSearch);
     } else {
       reportError("admin-payments.payment-status-change", { paymentId: payment.id, message: result.message });
       setError(result.message || "Could not update this payment.");
@@ -186,8 +215,13 @@ export default function AdminPaymentsPage() {
       <div className="admin-section">
         {loading ? (
           <LoadingSpinner stallThreshold={3000} />
-        ) : error && payments.length === 0 ? (
-          <div className="empty">Could not load payments — try again.</div>
+        ) : loadError ? (
+          <div className="empty" role="alert">
+            Could not load payments.{" "}
+            <button type="button" className="btn btn-ghost" disabled={refreshing} onClick={() => reload(filter, debouncedSearch)}>
+              Try again
+            </button>
+          </div>
         ) : visible.length === 0 ? (
           <div className="empty">
             {q
@@ -220,7 +254,7 @@ export default function AdminPaymentsPage() {
                     <td className="mono">
                       {p.tx_hash ? (
                         <a
-                          href={`https://stellar.expert/explorer/public/tx/${encodeURIComponent(p.tx_hash)}`}
+                          href={explorerTxUrl(p.tx_hash)}
                           target="_blank"
                           rel="noopener noreferrer"
                           title={p.tx_hash}
@@ -228,21 +262,23 @@ export default function AdminPaymentsPage() {
                           {shortHash(p.tx_hash)}
                         </a>
                       ) : (
-                        <span style={{ color: "var(--text-lo)" }}>—</span>
+                        "—"
                       )}
                     </td>
                     <td>
-                      <span className={`status-pill ${p.status}`}>{p.status}</span>
+                      <span className={`badge badge-${p.status}`}>{p.status}</span>
                       {p.flag_reason && (
-                        <div style={{ color: "var(--text-lo)", fontSize: 12, marginTop: 4 }}>
+                        <div className="mono" style={{ fontSize: "0.75rem", color: "var(--text-mid)" }}>
                           {FLAG_LABEL[p.flag_reason] ?? p.flag_reason}
+                        <div style={{ color: "var(--text-lo)", fontSize: 12, marginTop: 4 }}>
+                          {HOLD_REASONS[p.flag_reason]?.adminLabel ?? p.flag_reason}
                         </div>
                       )}
                     </td>
-                    <td>{formatDate(p.created_at)}</td>
+                    <td className="mono">{formatDate(p.created_at)}</td>
                     <td>
                       <select
-                        aria-label="Payment status"
+                        aria-label={`Change status for payment ${p.id}`}
                         value={p.status}
                         disabled={pendingId === p.id}
                         onChange={(e) => changeStatus(p, e.target.value as PaymentStatus)}
@@ -261,15 +297,23 @@ export default function AdminPaymentsPage() {
           </div>
         )}
 
-        {!loading && payments.length > 0 && (total !== null ? payments.length < total : payments.length % PAGE_SIZE === 0) && (
+        {loadMoreError && <div className="form-error" role="alert">{loadMoreError}</div>}
+
+        {!loading && !loadError && payments.length > 0 && (total !== null ? payments.length < total : payments.length % PAGE_SIZE === 0) && (
           <div style={{ marginTop: "1rem" }}>
-            <button type="button" className="btn btn-ghost" disabled={loadingMore} onClick={loadMore}>
+            <button type="button" className="secondary" disabled={loadingMore} onClick={loadMore}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
           </div>
         )}
 
-        {error && <div className="form-error" role="alert">{error}</div>}
+        {total !== null && payments.length < total && (
+          <div className="admin-load-more">
+            <button type="button" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? "Loading…" : `Load more (${payments.length} of ${total})`}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

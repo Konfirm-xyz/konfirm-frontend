@@ -29,6 +29,7 @@ export default function AdminPayLinksPage() {
   const [links, setLinks] = useState<PayLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -49,12 +50,15 @@ export default function AdminPayLinksPage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     const nextOffset = offset + PAGE_SIZE;
     const result = await apiFetch<PayLink[]>(`/admin/links?limit=${PAGE_SIZE}&offset=${nextOffset}`);
     if (result.ok && result.data) {
       setLinks((prev) => [...prev, ...result.data!]);
       setOffset(nextOffset);
       setHasMore(result.data.length === PAGE_SIZE);
+    } else {
+      setLoadMoreError(true);
     }
     setLoadingMore(false);
   }
@@ -142,9 +146,14 @@ export default function AdminPayLinksPage() {
               {hasMore ? " (more available)" : ""}
             </span>
             {hasMore && (
-              <button className="btn" onClick={loadMore} disabled={loadingMore}>
+              <button className="secondary" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
+            )}
+            {loadMoreError && (
+              <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+                Could not load more — try again.
+              </p>
             )}
           </div>
         )}

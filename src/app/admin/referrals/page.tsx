@@ -26,6 +26,7 @@ export default function AdminReferralsPage() {
   const [referrals, setReferrals] = useState<ReferralRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -47,11 +48,14 @@ export default function AdminReferralsPage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     const result = await apiFetch<ReferralRow[]>(`/admin/referrals?limit=${PAGE_SIZE}&offset=${offset}`);
     if (result.ok && result.data) {
       setReferrals((prev) => [...prev, ...result.data!]);
       setOffset((prev) => prev + result.data!.length);
       setHasMore(result.data.length === PAGE_SIZE);
+    } else {
+      setLoadMoreError(true);
     }
     setLoadingMore(false);
   }
@@ -111,9 +115,14 @@ export default function AdminReferralsPage() {
             {hasMore ? " (there may be more)" : ""}
           </div>
           {hasMore && (
-            <button className="btn" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 8 }}>
+            <button className="secondary" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 8 }}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
+          )}
+          {loadMoreError && (
+            <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+              Could not load more — try again.
+            </p>
           )}
         </div>
       )}

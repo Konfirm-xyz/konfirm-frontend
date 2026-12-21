@@ -3,6 +3,7 @@ import "./globals.css";
 import RouteAnnouncer from "./RouteAnnouncer";
 import ThemeToggle from "./ThemeToggle";
 import SessionExpiryListener from "@/components/session-expiry-listener";
+import { resolveMetadataBase } from "@/lib/base-url";
 
 // Runs before paint so an explicit saved preference applies immediately --
 // without this, the page would render in the system-preference theme for
@@ -15,30 +16,6 @@ try {
   }
 } catch (e) {}
 `;
-
-// Resolve the canonical base URL without silently mislabeling non-production
-// deployments as the production domain. Priority:
-//   1. NEXT_PUBLIC_BASE_URL (explicit, always wins)
-//   2. VERCEL_URL (preview/staging deployments)
-//   3. localhost in development
-//   4. https://konfirm.xyz only when actually running in production
-function resolveMetadataBase(): URL {
-  const explicit = process.env.NEXT_PUBLIC_BASE_URL;
-  if (explicit) {
-    return new URL(explicit);
-  }
-
-  const vercelUrl = process.env.VERCEL_URL;
-  if (vercelUrl) {
-    return new URL(`https://${vercelUrl}`);
-  }
-
-  if (process.env.NODE_ENV !== "production") {
-    return new URL("http://localhost:3000");
-  }
-
-  return new URL("https://konfirm.xyz");
-}
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
