@@ -302,6 +302,7 @@ export default function NewPaymentPage() {
                 <button
                   key={c}
                   type="button"
+                  aria-pressed={currency === c}
                   className={`ctoggle${currency === c ? " active" : ""}`}
                   aria-pressed={currency === c}
                   onClick={() => {
