@@ -4,7 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
-import { formatUtcTimestamp } from "@/lib/format";
+import { formatUtcTimestamp, shortAddress } from "@/lib/format";
 
 interface BlockedAddress {
   id: string;
@@ -18,10 +18,6 @@ const STELLAR_ADDRESS_RE = /^G[A-Z2-7]{55}$/;
 
 function formatDate(iso: string): string {
   return formatUtcTimestamp(iso);
-}
-
-function shortAddress(address: string): string {
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
 }
 
 export default function AdminCompliancePage() {

@@ -3,7 +3,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useRef, useState } from "react";
 import { apiGet, apiPatch } from "@/lib/api";
-import { formatAmount, formatUtcTimestamp } from "@/lib/format";
+import { formatAmount, formatUtcTimestamp, shortAddress } from "@/lib/format";
 import { reportError } from "@/lib/report-error";
 import { explorerTxUrl } from "@/lib/stellar-explorer";
 import { HOLD_REASONS } from "@/lib/hold-reasons";
@@ -28,10 +28,6 @@ const REASON_MAX_LENGTH = 500;
 
 function formatDate(iso: string): string {
   return formatUtcTimestamp(iso);
-}
-
-function shortAddress(address: string): string {
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
 }
 
 function shortHash(hash: string): string {

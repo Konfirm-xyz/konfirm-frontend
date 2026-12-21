@@ -127,3 +127,15 @@ export function formatUtcTimestamp(iso: string | null): string {
   if (Number.isNaN(date.getTime())) return "—";
   return `${date.toLocaleString(undefined, { timeZone: "UTC" })} UTC`;
 }
+
+/**
+ * Compact a Stellar address or tx hash for table cells: first 4, an ellipsis,
+ * and last 4. Values of 12 characters or fewer are returned unchanged so a
+ * short string is never rewritten into a longer `abcd…wxyz` form — the length
+ * guard two admin copies already had, now shared so every call site matches.
+ * Nullish or empty values render as an em dash, same as the other helpers here.
+ */
+export function shortAddress(address: string | null | undefined): string {
+  if (!address) return "—";
+  return address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
+}

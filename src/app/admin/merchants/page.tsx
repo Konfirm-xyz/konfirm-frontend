@@ -4,7 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, apiPatch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
-import { formatUtcTimestamp } from "@/lib/format";
+import { formatUtcTimestamp, shortAddress } from "@/lib/format";
 
 type RiskTier = "unverified" | "standard" | "established" | "enterprise";
 
@@ -24,11 +24,6 @@ const REASON_MIN_LENGTH = 3;
 
 function formatDate(iso: string): string {
   return formatUtcTimestamp(iso);
-}
-
-function shortAddress(address: string | null): string {
-  if (!address) return "—";
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
 }
 
 // Shared reason-capture policy for every consequential admin action on this
