@@ -170,8 +170,7 @@ export default function AdminMerchantsPage() {
     const reason = promptForReason("change this merchant's tier", setError);
     if (reason === null) return;
 
-    inFlight.current = true;
-    setPendingId(merchant.id);
+    markPending(merchant.id, true);
     setError("");
     const result = await apiPatch(`/admin/merchants/${merchant.id}/tier`, { risk_tier: riskTier, reason });
     if (result.ok) {
@@ -228,66 +227,71 @@ export default function AdminMerchantsPage() {
                 <tr>
                   <th scope="col">Merchant</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Risk tier</th>
+                  <th scope="col">Tier</th>
                   <th scope="col">Stellar address</th>
-                  <th scope="col">Created (UTC)</th>
-                  <th scope="col"><span className="sr-only">Actions</span></th>
+                  <th scope="col">Joined</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {visible.map((m) => (
-                  <tr key={m.id}>
-                    <td>
-                      <div style={{ color: "var(--text-hi)" }}>{m.name}</div>
-                      <div className="mono">{m.email}</div>
-                    </td>
-                    <td>
-                      <span className={`status-pill ${m.status}`}>{m.status}</span>
-                    </td>
-                    <td>
-                      <select
-                        aria-label="Risk tier"
-                        value={m.risk_tier}
-                        disabled={pendingIds.has(m.id)}
-                        onChange={(e) => changeTier(m, e.target.value as RiskTier)}
-                      >
-                        {RISK_TIERS.map((tier) => (
-                          <option key={tier} value={tier}>
-                            {tier}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="mono">{shortAddress(m.stellar_base_address)}</td>
-                    <td className="mono">{formatDate(m.created_at)}</td>
-                    <td>
-                      <div className="admin-row-actions">
+                {visible.map((m) => {
+                  const busy = pendingIds.has(m.id);
+                  return (
+                    <tr key={m.id}>
+                      <td>
+                        <div>{m.name}</div>
+                        <div className="muted">{m.email}</div>
+                      </td>
+                      <td>{m.status}</td>
+                      <td>
+                        <select
+                          aria-label={`Risk tier for ${m.name}`}
+                          value={m.risk_tier}
+                          disabled={busy}
+                          onChange={(e) => changeTier(m, e.target.value as RiskTier)}
+                        >
+                          {RISK_TIERS.map((tier) => (
+                            <option key={tier} value={tier}>
+                              {tier}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>{shortAddress(m.stellar_base_address)}</td>
+                      <td>{formatDate(m.created_at)}</td>
+                      <td>
                         <button
                           type="button"
+                          className="btn btn-secondary"
+                          disabled={busy}
                           className="secondary"
                           disabled={pendingId === m.id}
                           onClick={() => sendPasswordReset(m)}
                         >
                           Send reset
-                        </button>
+                        </button>{" "}
                         <button
                           type="button"
+                          className="btn btn-secondary"
+                          disabled={busy}
                           className="secondary"
                           disabled={pendingId === m.id}
                           onClick={() => toggleStatus(m)}
                         >
                           {m.status === "suspended" ? "Reactivate" : "Suspend"}
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
 
         {!loading && !loadError && merchants.length > 0 && merchants.length % PAGE_SIZE === 0 && (
+          <div className="admin-inline-form">
+            <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={loadMore}>
           <div style={{ marginTop: "1rem" }}>
             <button
               type="button"
@@ -301,4 +305,13 @@ export default function AdminMerchantsPage() {
         )}
  
 
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 /* … truncated 2996 chars — edit only what you need near the top … */

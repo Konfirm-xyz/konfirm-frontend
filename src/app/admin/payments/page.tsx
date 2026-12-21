@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { API_BASE, apiPatch } from "@/lib/api";
 import { formatAmount, formatUtcTimestamp } from "@/lib/format";
 import { reportError } from "@/lib/report-error";
+import { explorerTxUrl } from "@/lib/stellar-explorer";
 import { HOLD_REASONS } from "@/lib/hold-reasons";
 
 type PaymentStatus = "paid" | "held" | "disputed";
@@ -209,7 +210,7 @@ export default function AdminPaymentsPage() {
                     <td className="mono">
                       {p.tx_hash ? (
                         <a
-                          href={`https://stellar.expert/explorer/public/tx/${encodeURIComponent(p.tx_hash)}`}
+                          href={explorerTxUrl(p.tx_hash)}
                           target="_blank"
                           rel="noopener noreferrer"
                           title={p.tx_hash}
@@ -217,21 +218,23 @@ export default function AdminPaymentsPage() {
                           {shortHash(p.tx_hash)}
                         </a>
                       ) : (
-                        <span style={{ color: "var(--text-lo)" }}>—</span>
+                        "—"
                       )}
                     </td>
                     <td>
-                      <span className={`status-pill ${p.status}`}>{p.status}</span>
+                      <span className={`badge badge-${p.status}`}>{p.status}</span>
                       {p.flag_reason && (
+                        <div className="mono" style={{ fontSize: "0.75rem", color: "var(--text-mid)" }}>
+                          {FLAG_LABEL[p.flag_reason] ?? p.flag_reason}
                         <div style={{ color: "var(--text-lo)", fontSize: 12, marginTop: 4 }}>
                           {HOLD_REASONS[p.flag_reason]?.adminLabel ?? p.flag_reason}
                         </div>
                       )}
                     </td>
-                    <td>{formatDate(p.created_at)}</td>
+                    <td className="mono">{formatDate(p.created_at)}</td>
                     <td>
                       <select
-                        aria-label="Payment status"
+                        aria-label={`Change status for payment ${p.id}`}
                         value={p.status}
                         disabled={pendingId === p.id}
                         onChange={(e) => changeStatus(p, e.target.value as PaymentStatus)}
@@ -258,7 +261,13 @@ export default function AdminPaymentsPage() {
           </div>
         )}
 
-        {error && <div className="form-error" role="alert">{error}</div>}
+        {total !== null && payments.length < total && (
+          <div className="admin-load-more">
+            <button type="button" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? "Loading…" : `Load more (${payments.length} of ${total})`}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
