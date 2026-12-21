@@ -182,6 +182,41 @@ export default function AdminMerchantsPage() {
     markPending(merchant.id, false);
   }
 
+  async function openPreview(merchant: Merchant) {
+    if (inFlight.current.has(merchant.id)) return;
+    // Open the tab synchronously (inside the click) so popup blockers allow it;
+    // navigate it once the token arrives.
+    const win = window.open("", "_blank");
+    if (!win) {
+      setError("Popup blocked — allow popups for this site to open the preview.");
+      return;
+    }
+    win.opener = null;
+    markPending(merchant.id, true);
+    setError("");
+    const result = await apiPost<{ preview_url: string }>(`/admin/merchants/${merchant.id}/preview-token`);
+    markPending(merchant.id, false);
+    let url: URL | null = null;
+    if (result.ok && result.data?.preview_url) {
+      try {
+        url = new URL(result.data.preview_url, window.location.origin);
+      } catch {
+        url = null;
+      }
+    }
+    if (!url || url.origin !== window.location.origin || !url.pathname.startsWith("/admin/merchant-preview")) {
+      win.close();
+      if (result.ok) {
+        setError("Refused to open an unexpected preview URL.");
+      } else {
+        reportError("admin.merchant.preview", { merchantId: merchant.id, message: result.message });
+        setError(result.message || "Could not open a preview for this merchant.");
+      }
+      return;
+    }
+    win.location.href = url.href;
+  }
+
   const q = search.trim().toLowerCase();
   const visible = q
     ? merchants.filter(
@@ -262,6 +297,16 @@ export default function AdminMerchantsPage() {
                       <td>
                         <button
                           type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={pendingIds.has(m.id)}
+                          onClick={() => openPreview(m)}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={pendingIds.has(m.id)}
                           className="btn btn-secondary"
                           disabled={busy}
                           className="secondary"
@@ -272,6 +317,8 @@ export default function AdminMerchantsPage() {
                         </button>{" "}
                         <button
                           type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={pendingIds.has(m.id)}
                           className="btn btn-secondary"
                           disabled={busy}
                           className="secondary"

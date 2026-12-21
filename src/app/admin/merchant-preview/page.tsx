@@ -7,7 +7,6 @@
 // makes it clear to the admin that this is a preview, not a real merchant session.
 
 import { useEffect, useState, useCallback } from "react";
-import { useSearchParams } from "next/navigation";
 import { API_BASE } from "@/lib/api";
 
 interface Payment {
@@ -29,44 +28,72 @@ function formatAmount(amount: number, code: string): string {
   return code === "USDC" ? `$${amount.toFixed(2)}` : `${amount.toFixed(2)} ${code}`;
 }
 
+// Read the bearer token once, then strip it from the address bar so it never
+// lingers in history, screenshots or shared URLs. It lives only in memory —
+// a reload shows "reopen preview" instead of reusing it.
+let capturedToken: string | null | undefined;
+function takeToken(): string | null {
+  if (capturedToken !== undefined) return capturedToken;
+  if (typeof window === "undefined") return null;
+  const url = new URL(window.location.href);
+  const fromHash = new URLSearchParams(url.hash.slice(1)).get("token");
+  capturedToken = fromHash || url.searchParams.get("token");
+  if (url.searchParams.has("token") || fromHash) {
+    window.history.replaceState(null, "", url.pathname);
+  }
+  return capturedToken;
+}
+
 export default function MerchantPreviewPage() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const [token] = useState<string | null>(() => takeToken());
 
   const [preview, setPreview] = useState<MerchantPreview | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [paymentsError, setPaymentsError] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) {
-      setError("No preview token provided.");
+      setError("Preview expired — reopen it from the Merchants page.");
       setLoading(false);
       return;
     }
-    const [metaRes, paymentsRes] = await Promise.all([
-      fetch(`${API_BASE}/admin/merchant-preview/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: "omit",
-      }),
-      fetch(`${API_BASE}/admin/merchant-preview/payments`, {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: "omit",
-      }),
-    ]);
-    if (!metaRes.ok) {
-      const body = await metaRes.json().catch(() => ({}));
-      setError((body as { message?: string }).message ?? "Preview token invalid or expired.");
+    setLoading(true);
+    setError(null);
+    setPaymentsError(false);
+    const init: RequestInit = { headers: { Authorization: `Bearer ${token}` }, credentials: "omit" };
+    try {
+      const [metaRes, paymentsRes] = await Promise.all([
+        fetch(`${API_BASE}/admin/merchant-preview/me`, init),
+        fetch(`${API_BASE}/admin/merchant-preview/payments`, init),
+      ]);
+      if (!metaRes.ok) {
+        const body = await metaRes.json().catch(() => ({}));
+        setError(
+          (body as { message?: string }).message ??
+            "Preview token invalid or expired — reopen it from the Merchants page.",
+        );
+        return;
+      }
+      const meta = (await metaRes.json().catch(() => null)) as MerchantPreview | null;
+      if (!meta) {
+        setError("Couldn't read this preview — try again.");
+        return;
+      }
+      setPreview(meta);
+      const data = paymentsRes.ok ? await paymentsRes.json().catch(() => null) : null;
+      if (Array.isArray(data)) {
+        setPayments(data as Payment[]);
+      } else {
+        setPayments([]);
+        setPaymentsError(true);
+      }
+    } catch {
+      setError("Network error while loading the preview — check your connection and try again.");
+    } finally {
       setLoading(false);
-      return;
     }
-    const meta: MerchantPreview = await metaRes.json();
-    setPreview(meta);
-    if (paymentsRes.ok) {
-      const data: Payment[] = await paymentsRes.json().catch(() => []);
-      setPayments(data);
-    }
-    setLoading(false);
   }, [token]);
 
   useEffect(() => {
@@ -110,6 +137,13 @@ export default function MerchantPreviewPage() {
       ) : error ? (
         <div className="empty" style={{ padding: "2rem", color: "var(--red, #ef4444)" }}>
           {error}
+          {token && (
+            <div style={{ marginTop: "1rem" }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={load}>
+                Try again
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div style={{ padding: "2rem" }}>
@@ -118,6 +152,15 @@ export default function MerchantPreviewPage() {
             Admin read-only preview — every payment below landed and was konfirmed on-chain.
           </p>
 
+          {paymentsError ? (
+            <div className="empty" role="alert">
+              Couldn&apos;t load this merchant&apos;s payments.{" "}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={load}>
+                Try again
+              </button>
+            </div>
+          ) : (
+          <>
           <div className="balance">
             {Object.keys(totals).length > 0 ? (
               Object.entries(totals).map(([code, amount]) => (
@@ -151,6 +194,8 @@ export default function MerchantPreviewPage() {
                 </div>
               </div>
             ))
+          )}
+          </>
           )}
         </div>
       )}
