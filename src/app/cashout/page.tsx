@@ -230,6 +230,14 @@ export default function CashoutPage() {
       const { default: freighterApi } = await import("@stellar/freighter-api");
       const conn = await freighterApi.isConnected();
       if (conn.error || conn.isConnected === false) {
+        throw new Error("freighter wallet not available");
+      }
+      const addrRes = await freighterApi.getAddress();
+      if (addrRes.error || !addrRes.address) {
+        throw new Error(addrRes.error || "could not read wallet address");
+      }
+      merchantAddress.current = addrRes.address;
+
         throw new Error("freighter not available");
       }
       const addrRes = await freighterApi.getAddress();
@@ -242,6 +250,21 @@ export default function CashoutPage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currency, account: addrRes.address }),
+      });
+      const startBody = await startRes.json().catch(() => ({}));
+      if (!startRes.ok) {
+        throw Object.assign(new Error(startBody.message || "could not start the cash-out"), { code: startBody.code });
+      }
+
+      if (startBody.url) {
+        window.open(startBody.url, "konfirm-cashout", "width=460,height=700,noopener,noreferrer");
+      }
+
+      showProgress("Waiting for the cash-out partner…");
+      await pollStatus(startBody.token, startBody.id);
+    } catch (err) {
+      if (cancelled.current) return;
         body: JSON.stringify({ currency, account: address }),
       });
       const startBody = await startRes.json();
@@ -286,6 +309,7 @@ export default function CashoutPage() {
 
   if (!resolved) {
     return (
+      <main className="mx-auto max-w-xl px-4 py-16">
       <main className="mx-auto max-w-xl px-6 py-16">
         <p className="text-sm text-slate-500">Loading…</p>
       </main>
@@ -293,6 +317,10 @@ export default function CashoutPage() {
   }
 
   return (
+    <main className="mx-auto max-w-xl px-4 py-16">
+      <h1 className="text-2xl font-semibold text-slate-900">Cash out</h1>
+      <p className="mt-2 text-sm text-slate-600">
+        Convert your balance to {currency} and send it to your Stellar wallet.
     <main className="mx-auto max-w-xl px-6 py-16">
       <h1 className="text-2xl font-semibold text-slate-900">Cash out</h1>
       <p className="mt-2 text-sm text-slate-600">
@@ -310,6 +338,7 @@ export default function CashoutPage() {
             <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{status}</p>
           )}
           <div>
+            <label htmlFor="currency" className="block text-sm font-medium text-slate-700">
             <label className="block text-sm font-medium text-slate-700" htmlFor="currency">
               Currency
             </label>
@@ -318,12 +347,23 @@ export default function CashoutPage() {
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as Currency)}
-              disabled={starting}
+              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="XLM">XLM</option>
               <option value="USDC">USDC</option>
             </select>
           </div>
+
+          {missingAddressStatus && (
+            <p className="text-sm text-amber-700">{missingAddressStatus}</p>
+          )}
+          {freighterAvailable === false && (
+            <p className="text-sm text-amber-700">
+              Freighter wallet not detected. Install it to continue.
+            </p>
+          )}
+          {status && <p className="text-sm text-red-600">{status}</p>}
+
           {freighterAvailable === false && (
             <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Freighter wallet not detected. Install it to continue.
@@ -334,6 +374,7 @@ export default function CashoutPage() {
             className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             onClick={handleStart}
             disabled={starting || !!missingAddressStatus}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {starting ? "Starting…" : "Start cash-out"}
           </button>
@@ -430,6 +471,8 @@ export default function CashoutPage() {
 
       {view === "success" && (
         <div className="mt-8 space-y-4">
+          <p className="text-sm font-medium text-emerald-700">Cash-out complete.</p>
+          <Link href="/dashboard" className="text-sm text-slate-700 underline">
           <p className="text-sm font-medium text-emerald-700">Your cash-out is complete.</p>
           <Link href="/dashboard" className="text-sm text-slate-600 underline">
             Back to dashboard

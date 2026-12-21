@@ -62,6 +62,8 @@ describe("useRequireAuth", () => {
       vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }),
     );
 
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/login?reason=session_expired"));
+    expect(result.current.resolved).toBe(false);
     const { result } = renderHook(() =>
       useRequireAuth({ meEndpoint: "/auth/me", loginPath: "/login" }),
     );
@@ -111,5 +113,54 @@ describe("useRequireAuth", () => {
     window.dispatchEvent(event);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("removes the pageshow listener on unmount", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ admin: { id: 1 } }),
+    } as unknown as Response);
+
+    const { unmount } = renderHook(() =>
+      useRequireAuth({ meEndpoint: "/admin/auth/me", loginPath: "/admin/login" }),
+    );
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+    unmount();
+
+    const event = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(event, "persisted", { value: true });
+    window.dispatchEvent(event);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not leak pageshow listeners across retry() calls", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ admin: { id: 1 } }),
+    } as unknown as Response);
+
+    const { result } = renderHook(() =>
+      useRequireAuth({ meEndpoint: "/admin/auth/me", loginPath: "/admin/login" }),
+    );
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+    result.current.retry();
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+
+    result.current.retry();
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+
+    const event = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(event, "persisted", { value: true });
+    window.dispatchEvent(event);
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(4));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(global.fetch).toHaveBeenCalledTimes(4);
   });
 });
