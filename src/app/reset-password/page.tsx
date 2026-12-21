@@ -83,6 +83,7 @@ function ResetPasswordForm() {
         <PasswordInput
           id="password"
           autoComplete="new-password"
+          autoFocus
           minLength={8}
           maxLength={72}
           required

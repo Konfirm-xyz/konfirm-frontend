@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+export const config = {
+  matcher: ["/admin/:path*", "/pay/:path*", "/new", "/activity", "/cashout", "/referrals", "/links"],
+};
+
 // Next.js 16 renamed the `middleware` file convention to `proxy` — same
 // mechanics, different file/export name (confirmed against this version's
 // own bundled docs, not assumed from older training data).
@@ -17,7 +21,9 @@ import type { NextRequest } from "next/server";
 // end result as before this file existed.
 const ADMIN_COOKIE = "konfirm_admin_session";
 const MERCHANT_COOKIE = "konfirm_session";
-const MERCHANT_PROTECTED_PATHS = ["/new", "/activity", "/cashout", "/referrals", "/links"];
+const MERCHANT_PROTECTED_PATHS = config.matcher.filter(
+  (path) => path !== "/admin/:path*" && path !== "/pay/:path*",
+);
 const MERCHANT_PROTECTED_PATH_SET = new Set(MERCHANT_PROTECTED_PATHS);
 
 // Every authenticated-only route group gets X-Robots-Tag: noindex, nofollow.
@@ -61,13 +67,3 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-// Next's compiler statically parses this array at build time without
-// executing any JS — a spread of MERCHANT_PROTECTED_PATHS here (even
-// though it's a plain const two lines up) isn't something it can
-// evaluate, and fails every request with a 500 ("can't recognize the
-// exported `config` field"). Must be a literal; kept in sync with
-// MERCHANT_PROTECTED_PATHS by hand, which proxy()'s own matching logic
-// above still uses as the single source of truth for behavior.
-export const config = {
-  matcher: ["/admin/:path*", "/pay/:path*", "/new", "/activity", "/cashout", "/referrals", "/links"],
-};
