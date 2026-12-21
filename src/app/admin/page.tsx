@@ -118,7 +118,7 @@ export default function AdminPage() {
       <div className="empty">
         {error || "Couldn't load admin stats."}
         <br />
-        <button type="button" className="btn-secondary" onClick={retry} style={{ marginTop: 12 }}>
+        <button type="button" className="secondary" onClick={retry} style={{ marginTop: 12 }}>
           Retry
         </button>
       </div>

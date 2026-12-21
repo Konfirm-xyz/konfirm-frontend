@@ -109,7 +109,7 @@ export default async function RootPage() {
               rel="noopener noreferrer"
               aria-label="Built on Stellar (opens stellar.org)"
             >
-              <img src="https://cdn.simpleicons.org/stellar/FDDA24" alt="" width={14} height={14} aria-hidden="true" />
+              <img src="/icons/stellar.svg" alt="" width={14} height={14} aria-hidden="true" />
               <span>Built on Stellar</span>
             </a>
           </div>

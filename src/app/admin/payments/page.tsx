@@ -6,6 +6,7 @@ import { API_BASE, apiPatch } from "@/lib/api";
 import { formatAmount, formatUtcTimestamp } from "@/lib/format";
 import { reportError } from "@/lib/report-error";
 import { explorerTxUrl } from "@/lib/stellar-explorer";
+import { HOLD_REASONS } from "@/lib/hold-reasons";
 
 type PaymentStatus = "paid" | "held" | "disputed";
 
@@ -24,18 +25,6 @@ interface Payment {
 
 const STATUS_OPTIONS: PaymentStatus[] = ["paid", "held", "disputed"];
 const REASON_MAX_LENGTH = 500;
-
-// Why the reconciler held a payment, in plain words for the reviewer.
-const FLAG_LABEL: Record<string, string> = {
-  no_session: "No payment link matched",
-  amount_mismatch: "Amount differs from the link",
-  asset_mismatch: "Different asset from the link",
-  issuer_mismatch: "Asset issuer doesn't match (possible fake token)",
-  link_inactive: "Link was deactivated",
-  no_fixed_amount: "Open-amount link (not checkable)",
-  blocked_address: "Payer is blocked",
-  fee_leg_missing: "Platform fee not included",
-};
 
 function formatDate(iso: string): string {
   return formatUtcTimestamp(iso);
@@ -110,7 +99,7 @@ export default function AdminPaymentsPage() {
     if (status === payment.status) return;
 
     const flagDescription = payment.flag_reason
-      ? FLAG_LABEL[payment.flag_reason] ?? payment.flag_reason
+      ? HOLD_REASONS[payment.flag_reason]?.adminLabel ?? payment.flag_reason
       : null;
     const consequence =
       status === "paid" && (payment.status === "disputed" || payment.status === "held")
@@ -237,6 +226,8 @@ export default function AdminPaymentsPage() {
                       {p.flag_reason && (
                         <div className="mono" style={{ fontSize: "0.75rem", color: "var(--text-mid)" }}>
                           {FLAG_LABEL[p.flag_reason] ?? p.flag_reason}
+                        <div style={{ color: "var(--text-lo)", fontSize: 12, marginTop: 4 }}>
+                          {HOLD_REASONS[p.flag_reason]?.adminLabel ?? p.flag_reason}
                         </div>
                       )}
                     </td>
@@ -262,9 +253,11 @@ export default function AdminPaymentsPage() {
           </div>
         )}
 
-        {error && payments.length > 0 && (
-          <div className="error" role="alert">
-            {error}
+        {!loading && payments.length > 0 && (total !== null ? payments.length < total : payments.length % PAGE_SIZE === 0) && (
+          <div style={{ marginTop: "1rem" }}>
+            <button type="button" className="secondary" disabled={loadingMore} onClick={loadMore}>
+              {loadingMore ? "Loading…" : "Load more"}
+            </button>
           </div>
         )}
 

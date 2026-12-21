@@ -41,11 +41,11 @@ The other 33 routes keep a separate, older token layer (`--ink`, `--surface`, `-
 
 ## Pages: scope and treatment
 - **Public/checkout pages** (full Hallmark treatment -- shape, hero, sections): `/` (done). `/signup`, `/login`, `/docs`, `/get-test-usdc`, `/forgot-password`, `/reset-password`, `/pay/[linkId]` still use their original layout, now in Dusk's palette.
-- **App screens** (theme lends palette/faces/surfaces only -- no hero, no shape, dense/earned-familiarity rules per Hallmark's `flow.md` § App screens): `/activity`, `/cashout`, `/links`, `/new`, `/referrals`, and all 21 routes under `/admin/*`.
+- **App screens** (theme lends palette/faces/surfaces only -- no hero, no shape, dense/earned-familiarity rules per Hallmark's `flow.md` § App screens): `/activity`, `/cashout`, `/links`, `/new`, `/referrals`, and all 20 routes under `/admin/*`.
 - Every other page besides `/` reads this file and takes the palette; shape/hero/nav/footer are only decided once a page gets its own structural pass.
 
 ## Motion
-- Character: calm. `/`'s hero has a flowing two-band ribbon (Stripe's hero motion technique, rebuilt in Dusk's own periwinkle/apricot/dusk hues, never Stripe's colors or its stat strip) plus a staggered map reveal. Elsewhere: no motion beyond the shared focus/hover states. Under reduced motion everything ends at once.
+- Character: calm. `/`'s hero is the Confirmation Rings design: concentric `hero-target__ring` circles around a pulsing core, with staggered ping rings that settle on each hit (`.hero-target*` rules in `globals.css`), plus a staggered map reveal. Elsewhere: no motion beyond the shared focus/hover states. Under reduced motion everything ends at once.
 
 ## Exports
 `src/app/tokens.css` in this project. Tailwind, DTCG or shadcn blocks are added here on request, per `export-formats.md`.

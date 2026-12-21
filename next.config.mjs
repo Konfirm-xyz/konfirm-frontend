@@ -29,7 +29,7 @@
 // If this proxy is ever "modernized" to a Route Handler / `fetch()` pattern
 // (or `proxy.ts`), do NOT drop the cookie-fidelity property silently: re-add
 // equivalent handling (e.g. `splitCookiesString()` on the upstream response)
-// and cover it with a regression test that has the backend set two cookies
+// and cover it with the regression test in e2e/cookie-fidelity.spec.ts, which has the backend set two cookies
 // (or one with a comma in `Expires`) in a single response and asserts both
 // survive the proxy with all attributes intact.
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
@@ -52,12 +52,25 @@ const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
 //     a bare 'self' would break transaction submission. Revisit before any
 //     mainnet deployment (no mainnet/pubnet Horizon host exists yet).
 //   - frame-ancestors 'none': no current feature needs framing.
+//   - default-src 'self' (issue #468): baseline for every fetch directive not
+//     set explicitly below (font-src, media-src, manifest-src, worker-src,
+//     child-src). Without it those fetch types were unrestricted. Fonts are
+//     self-hosted (no next/font remote loader, no Google Fonts link), so
+//     'self' covers them.
+//   - object-src 'none' (issue #468): no <object>/<embed>/<applet> anywhere in
+//     the app. Blocks plugin-based payloads if an HTML injection slips past
+//     React escaping.
+//   - frame-src 'none' (issue #468): nothing embeds iframes; the SEP-24 flow
+//     uses window.open, not an iframe.
 const contentSecurityPolicy = [
+  "default-src 'self'",
   // 'unsafe-inline' needed: Next 14 app router hydrates via inline <script> tags and no nonce is wired up yet.
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self'",
   "connect-src 'self' https://horizon-testnet.stellar.org",
+  "object-src 'none'",
+  "frame-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -66,7 +79,12 @@ const contentSecurityPolicy = [
 // Baseline security response headers applied to every route. Framing is
 // locked down (CSP frame-ancestors + X-Frame-Options fallback) so the admin
 // dashboard can't be clickjacked; nosniff and a strict referrer policy round
-// out the safe, non-breaking set.
+// out the safe, non-breaking set. HSTS pins HTTPS for two years (including
+// subdomains) so a first visit over hostile Wi-Fi can't be downgraded; it is
+// not `preload` (that needs a deliberate decision). Browsers ignore HSTS sent
+// over plain http://localhost, so dev is unaffected. Permissions-Policy denies
+// powerful browser APIs the app never uses (camera, mic, geolocation, payment,
+// USB).
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
@@ -83,6 +101,14 @@ const securityHeaders = [
   {
     key: "Referrer-Policy",
     value: "strict-origin-when-cross-origin",
+  },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains",
+  },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   },
 ];
 

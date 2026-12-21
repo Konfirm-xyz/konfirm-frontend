@@ -32,7 +32,7 @@ export default function RootError({
           : "An unexpected error occurred. Our team has been notified. You can try again, or come back later."}
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 12 }}>
-        <button type="button" className="btn-secondary" onClick={() => reset()}>
+        <button type="button" className="secondary" onClick={() => reset()}>
           Try again
         </button>
         {isAdmin ? (

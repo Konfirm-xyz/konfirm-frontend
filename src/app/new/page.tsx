@@ -6,7 +6,13 @@ import Link from "next/link";
 import { apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { useRequireAuth } from "@/lib/useAuth";
-import { CURRENCY_DECIMALS, CURRENCY_SYMBOLS, parseAmount, type Currency } from "@/lib/amount";
+import {
+  CURRENCY_DECIMALS,
+  CURRENCY_SYMBOLS,
+  exceedsCurrencyPrecision,
+  parseAmount,
+  type Currency,
+} from "@/lib/amount";
 
 const RECENT_LINK_KEY = "konfirm:recentLink";
 const DRAFT_KEY = "konfirm:newPaymentDraft";
@@ -120,30 +126,8 @@ export default function NewPaymentPage() {
     setDescription(draft.description);
   }, []);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function createLink(amountNum: number) {
     if (inFlight.current) return;
-    const amountRaw = amount.trim();
-    setStatus("");
-    setAmountInvalid(false);
-
-    if (!amountRaw) {
-      setStatus("Enter an amount greater than 0.");
-      setAmountInvalid(true);
-      return;
-    }
-
-    const amountNum = parseAmount(amountRaw);
-    if (amountNum === null) {
-      setStatus("Enter a valid amount, like 1234.56.");
-      setAmountInvalid(true);
-      return;
-    }
-    if (amountNum <= 0) {
-      setStatus("Enter an amount greater than 0.");
-      setAmountInvalid(true);
-      return;
-    }
 
     inFlight.current = true;
     setSubmitting(true);
@@ -205,6 +189,12 @@ export default function NewPaymentPage() {
     const amountNum = parseAmount(amountRaw);
     if (amountNum === null) {
       setStatus("Enter a valid amount, like 1234.56.");
+      setAmountInvalid(true);
+      return;
+    }
+    // Reject extra decimals instead of letting toFixed() silently round them.
+    if (exceedsCurrencyPrecision(amountNum, currency)) {
+      setStatus(`${currency} supports up to ${CURRENCY_DECIMALS[currency]} decimal places.`);
       setAmountInvalid(true);
       return;
     }
@@ -289,6 +279,117 @@ export default function NewPaymentPage() {
       <div className="card">
         <div className="top">
           <div className="brand">
-            <span clas
+            <span className="mark">✓</span> Konfirm
+          </div>
+          <Link className="back" href="/activity">
+            ← Activity
+          </Link>
+          <Link className="back" href="/links">
+            My links
+          </Link>
+        </div>
 
-/* … truncated 3337 chars — edit only what you need near the top … */
+        {!showResult ? (
+          <form onSubmit={handleSubmit}>
+            <h1>Request a payment</h1>
+            <p className="sub">
+              {merchant?.name ? `Create a link you can send anyone — from ${merchant.name}.` : "Create a link you can send anyone."}
+            </p>
+
+            <div className="currency-toggle" role="group" aria-label="Currency">
+              {(["XLM", "USDC", "EURC"] as const).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`ctoggle${currency === c ? " active" : ""}`}
+                  aria-pressed={currency === c}
+                  onClick={() => {
+                    setCurrency(c);
+                    setAmountInvalid(false);
+                    setStatus("");
+                  }}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            <div className="amount-row">
+              <span className={`dollar${currency === "XLM" ? " hidden" : ""}`}>{CURRENCY_SYMBOLS[currency]}</span>
+              <label htmlFor="amount-input" className="visually-hidden">
+                Payment amount
+              </label>
+              <input
+                id="amount-input"
+                className="amount-input"
+                type="text"
+                inputMode="decimal"
+                placeholder={"0." + "0".repeat(CURRENCY_DECIMALS[currency])}
+                autoFocus
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                aria-invalid={amountInvalid}
+                aria-describedby={amountInvalid ? "form-status" : undefined}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="desc">What&apos;s it for?</label>
+              <input
+                id="desc"
+                type="text"
+                placeholder="e.g. A gift for Mom"
+                maxLength={200}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+
+            <button className="primary" type="submit" disabled={submitting}>
+              {submitting ? "Creating…" : "Create payment link"}
+            </button>
+            {status && (
+              <p id="form-status" className="status" role="alert">
+                {status}
+              </p>
+            )}
+          </form>
+        ) : (
+          <div>
+            <h1>Link ready</h1>
+            <p className="sub">Share this link to get paid.</p>
+            <div className="link-box">
+              <input type="text" readOnly value={linkUrl} onFocus={(e) => e.target.select()} aria-label="Payment link" />
+              <button className="secondary" type="button" onClick={handleCopy}>
+                {copyLabel}
+              </button>
+            </div>
+            <p className="visually-hidden" role="status" aria-live="polite">
+              {copyAnnouncement}
+            </p>
+            <div className="actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => window.open(linkUrl, "_blank", "noopener,noreferrer")}
+              >
+                Open checkout
+              </button>
+              <button type="button" className="secondary" onClick={handleAnother}>
+                Create another
+              </button>
+            </div>
+            {status && (
+              <p className="status" role="alert">
+                {status}
+              </p>
+            )}
+            <Link className="secondary" href="/links">
+              View my payments
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
