@@ -31,7 +31,12 @@ export function proxy(request: NextRequest) {
   }
 
   if (MERCHANT_PROTECTED_PATH_SET.has(pathname) && !request.cookies.has(MERCHANT_COOKIE)) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    // `pathname` is already known to be in MERCHANT_PROTECTED_PATH_SET here, so
+    // only allowlisted paths can ever be placed in `next`. The login page
+    // re-validates it as a same-origin relative path before using it.
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
+    return NextResponse.redirect(loginUrl);
   }
 
   return NextResponse.next();

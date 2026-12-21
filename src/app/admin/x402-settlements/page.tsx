@@ -3,6 +3,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { useSessionFilter } from "@/lib/use-session-filter";
 import { formatAmount as formatCurrencyAmount, formatUtcTimestamp } from "@/lib/format";
 
 type SettlementStatus = "settled" | "failed" | "held";
@@ -20,6 +21,7 @@ interface Settlement {
 }
 
 const STATUS_OPTIONS: SettlementStatus[] = ["settled", "failed", "held"];
+const FILTER_VALUES = ["", ...STATUS_OPTIONS] as const;
 
 // x402 USDC amounts arrive in atomic units (7 decimals), unlike the
 // existing payments table's already-decimal amount_usdc.
@@ -36,19 +38,18 @@ const PAGE_SIZE = 50;
 
 export default function AdminX402SettlementsPage() {
   const [settlements, setSettlements] = useState<Settlement[]>([]);
-  const [filter, setFilter] = useState<"" | SettlementStatus>(() => {
-    if (typeof window === "undefined") return "";
-    return (sessionStorage.getItem("admin-x402-settlements-filter") as "" | SettlementStatus) || "";
-  });
+  const [filter, setFilter] = useSessionFilter<"" | SettlementStatus>("admin-x402-settlements-filter", FILTER_VALUES, "");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
 
   async function load(nextOffset: number) {
     if (nextOffset === 0) setLoading(true);
     else setLoadingMore(true);
+    setLoadMoreError(false);
     const params = new URLSearchParams({
       limit: String(PAGE_SIZE),
       offset: String(nextOffset),
@@ -59,8 +60,10 @@ export default function AdminX402SettlementsPage() {
       setOffset(nextOffset + result.data.length);
       setHasMore(result.data.length === PAGE_SIZE);
       setError(false);
-    } else {
+    } else if (nextOffset === 0) {
       setError(true);
+    } else {
+      setLoadMoreError(true);
     }
     setLoading(false);
     setLoadingMore(false);
@@ -167,6 +170,11 @@ export default function AdminX402SettlementsPage() {
                 <button type="button" className="secondary" disabled={loadingMore} onClick={() => load(offset)}>
                   {loadingMore ? "Loading…" : "Load more"}
                 </button>
+              )}
+              {loadMoreError && (
+                <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+                  Could not load more — try again.
+                </p>
               )}
             </div>
           </>

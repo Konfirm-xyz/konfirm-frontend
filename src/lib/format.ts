@@ -6,18 +6,34 @@
  * `Intl.NumberFormat`, instead of manual `toFixed(2)` + hardcoded "$".
  */
 
+import { CURRENCY_DECIMALS, type Currency } from "./amount";
+
 const USDC_CODE = "USDC";
+
+function isStellarAsset(code: string): code is Currency {
+  return Object.prototype.hasOwnProperty.call(CURRENCY_DECIMALS, code);
+}
+
+/**
+ * App currencies that are not ISO 4217 codes. `Intl.NumberFormat`'s currency
+ * style throws a RangeError for these, so they are formatted directly as a
+ * decimal number with a manual code suffix instead of relying on the
+ * try/catch fallback for expected control flow.
+ */
+const NON_ISO_CURRENCIES = new Set([USDC_CODE, "XLM", "EURC"]);
 
 /**
  * Format a monetary amount for display.
  *
+ * - Stellar assets (XLM, USDC, EURC) are not ISO 4217 currencies. They are
+ *   formatted as decimals at their own precision (see `CURRENCY_DECIMALS`)
+ *   with a manual " <CODE>" suffix. Intl must not see them: it accepts "XLM"
+ *   as a currency and would round it to 2dp with an "XLM " prefix.
  * - ISO 4217 currency codes (e.g. "USD", "EUR", "GBP") use
  *   `Intl.NumberFormat` with `style: "currency"`.
- * - USDC is not an ISO 4217 currency, so it is formatted as a decimal number
- *   with exactly two fraction digits and a manual " USDC" suffix.
  *
  * @param value    The amount to format (string or number).
- * @param currency The currency code (ISO 4217, or "USDC").
+ * @param currency The currency code (ISO 4217, or "USDC"/"XLM"/"EURC").
  * @param locale   Optional BCP 47 locale. Defaults to `undefined`, which lets
  *                 `Intl.NumberFormat` use the runtime/browser locale.
  * @returns The formatted amount string.
@@ -32,13 +48,15 @@ export function formatAmount(
 
   const code = (currency || "").trim().toUpperCase();
 
-  if (code === USDC_CODE) {
+  if (NON_ISO_CURRENCIES.has(code)) {
+  if (isStellarAsset(code)) {
+    const decimals = CURRENCY_DECIMALS[code];
     const formatted = new Intl.NumberFormat(locale, {
       style: "decimal",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: Math.min(2, decimals),
+      maximumFractionDigits: decimals,
     }).format(safeValue);
-    return `${formatted} ${USDC_CODE}`;
+    return `${formatted} ${code}`;
   }
 
   try {
@@ -70,6 +88,22 @@ export function formatUsdc(
   locale?: string
 ): string {
   return formatAmount(value, USDC_CODE, locale);
+}
+
+/**
+ * Mask an email address for display, keeping only the first character of the
+ * local part and the full domain (e.g. "jane@example.com" -> "j***@example.com").
+ *
+ * Values without a usable "local@domain" shape are fully masked ("***") so
+ * nothing identifying is ever rendered.
+ */
+export function maskEmail(email: string | null | undefined): string {
+  const trimmed = (email || "").trim();
+  const at = trimmed.lastIndexOf("@");
+  if (at <= 0 || at === trimmed.length - 1) return "***";
+  const local = trimmed.slice(0, at);
+  const domain = trimmed.slice(at + 1);
+  return `${local.charAt(0)}***@${domain}`;
 }
 
 /**

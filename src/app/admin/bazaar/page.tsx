@@ -3,6 +3,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, apiPatch } from "@/lib/api";
+import { useSessionFilter } from "@/lib/use-session-filter";
 
 type ListingStatus = "pending" | "approved" | "rejected";
 
@@ -21,6 +22,7 @@ interface Listing {
 }
 
 const STATUS_OPTIONS: ListingStatus[] = ["pending", "approved", "rejected"];
+const FILTER_VALUES = ["", ...STATUS_OPTIONS] as const;
 
 function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "—";
@@ -28,14 +30,16 @@ function formatDate(iso: string | null): string {
 
 export default function AdminBazaarPage() {
   const [listings, setListings] = useState<Listing[]>([]);
-  const [filter, setFilter] = useState<"" | ListingStatus>(() => {
-    if (typeof window === "undefined") return "pending";
-    return (sessionStorage.getItem("admin-bazaar-filter") as "" | ListingStatus) ?? "pending";
-  });
+  const [filter, setFilter, filterRestored] = useSessionFilter<"" | ListingStatus>(
+    "admin-bazaar-filter",
+    FILTER_VALUES,
+    "pending"
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   // Monotonically increasing id for each load() call. Used to discard a
   // response that resolves after a newer request has already been issued,
   // so a slow in-flight request can never clobber the result of a faster,
@@ -70,11 +74,11 @@ export default function AdminBazaarPage() {
   }
 
   useEffect(() => {
-    sessionStorage.setItem("admin-bazaar-filter", filter);
+    if (!filterRestored) return;
     (async () => {
       await load(filter);
     })();
-  }, [filter]);
+  }, [filter, filterRestored]);
 
   async function handleReview(listing: Listing, status: "approved" | "rejected") {
     if (status === "approved") {
@@ -84,14 +88,17 @@ export default function AdminBazaarPage() {
       if (!confirmed) return;
     }
     setPendingId(listing.id);
-    setError(null);
+    setActionError(null);
+    const verb = status === "approved" ? "approve" : "reject";
     try {
       const result = await apiPatch(`/admin/bazaar-listings/${listing.id}/status`, { status });
       if (!result.ok) {
-        setError(result.message || `Could not ${status === "approved" ? "approve" : "reject"} listing — try again.`);
+        setActionError(result.message || `Could not ${verb} listing — try again.`);
         return;
       }
       await load(filter, { refresh: true });
+    } catch {
+      setActionError(`Could not ${verb} listing — check your connection and try again.`);
     } finally {
       setPendingId(null);
     }
@@ -128,13 +135,17 @@ export default function AdminBazaarPage() {
         ))}
       </div>
 
-      {error && <div className="empty">{error}</div>}
+      {actionError && (
+        <div role="alert" className="empty">
+          {actionError}
+        </div>
+      )}
 
       <div className="admin-section">
         {loading ? (
           <LoadingSpinner />
         ) : error ? (
-          <div className="empty">Could not load listings — try again.</div>
+          <div className="empty">{error}</div>
         ) : listings.length === 0 ? (
           <div className="empty">No listings match this filter.</div>
         ) : (

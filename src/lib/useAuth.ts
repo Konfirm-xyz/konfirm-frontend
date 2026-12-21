@@ -4,34 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE } from "@/lib/api";
 
-const AUTH_CHANNEL = "konfirm-auth";
-const LOGOUT_STORAGE_KEY = "konfirm-auth-logout";
+export type AuthFailureKind = "server_error" | "network";
 
-type AuthSignal = "logout";
+const LOGOUT_EVENT = "auth:logout";
 
-function broadcastLogout() {
+export function broadcastLogout() {
+  if (typeof window === "undefined") return;
   try {
-    if (typeof BroadcastChannel !== "undefined") {
-      const channel = new BroadcastChannel(AUTH_CHANNEL);
-      channel.postMessage("logout" satisfies AuthSignal);
-      channel.close();
-    }
+    window.localStorage.setItem(LOGOUT_EVENT, String(Date.now()));
   } catch {
-    // BroadcastChannel unavailable — fall through to storage event.
+    // localStorage may be unavailable (private mode); ignore.
   }
-  try {
-    localStorage.setItem(LOGOUT_STORAGE_KEY, String(Date.now()));
-  } catch {
-    // localStorage unavailable — nothing else we can do.
-  }
-}
-
-/**
- * Notify every other open tab that the session has ended so they can
- * redirect to login without waiting for their own API call to fail.
- */
-export function notifyLogout() {
-  broadcastLogout();
+  window.dispatchEvent(new Event(LOGOUT_EVENT));
 }
 
 interface UseRequireAuthOptions<T> {
@@ -41,18 +25,10 @@ interface UseRequireAuthOptions<T> {
   select?: (body: unknown) => T;
 }
 
-/** The auth check failed for a non-auth reason (network error, 5xx, or a
- * 200 with an unusable body) — retryable via `retry()`. A real 401 still
- * redirects to login and never sets this. */
-export type AuthFailureKind = "unavailable";
-
 interface UseRequireAuthResult<T> {
   resolved: boolean;
   data: T | null;
-  /** Set when the check failed for a non-auth reason (5xx or network). A
-   * real 401 still redirects to login and leaves this null. */
   error: AuthFailureKind | null;
-  /** Re-run the auth check (e.g. after a 5xx/network failure). No-op while skipped. */
   retry: () => void;
 }
 
@@ -66,14 +42,7 @@ export function useRequireAuth<T = unknown>({
   const [resolved, setResolved] = useState(false);
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<AuthFailureKind | null>(null);
-  const [retryToken, setRetryToken] = useState(0);
-  // Callers pass `select` as a fresh inline arrow on every render, so it is
-  // intentionally excluded from the effect's dependency array (re-running the
-  // auth check on every render would be wasteful). Reading it through a ref
-  // updated each render means the effect always invokes the latest `select`
-  // rather than the one captured when skip/meEndpoint/loginPath last changed
-  // — no stale-closure risk if a caller's extraction logic legitimately
-  // changes between renders (#361).
+  const [attempt, setAttempt] = useState(0);
   const selectRef = useRef(select);
   selectRef.current = select;
 
@@ -81,103 +50,75 @@ export function useRequireAuth<T = unknown>({
     if (skip) return;
     let cancelled = false;
 
-    function check() {
-      (async () => {
-        try {
-          const res = await fetch(`${API_BASE}${meEndpoint}`, { credentials: "include" });
-          if (cancelled) return;
-          if (!res.ok) {
-            router.push(loginPath);
-            return;
-          }
-          // Guard against a 200 with an empty/non-JSON body: an unguarded
-          // res.json() would throw and leave `resolved` false forever.
-          const body = await res.json().catch(() => null);
-          if (cancelled) return;
-          if (body === null) {
-            router.push(loginPath);
-            return;
-          }
-          setData(selectRef.current ? selectRef.current(body) : (body as T));
-          setError(null);
-          setResolved(true);
-        } catch {
-          // Any other unexpected failure (network error, select() throwing)
-          // must still reach a terminal state rather than hanging the gate.
-          // Surface a retryable error instead of redirecting, since the
-          // backend may simply be unreachable rather than the session being
-          // invalid.
-          if (cancelled) return;
-          setError("unavailable");
-          setResolved(false);
+    async function check() {
+      try {
+        const res = await fetch(`${API_BASE}${meEndpoint}`, {
+          credentials: "include",
+        });
+        if (cancelled) return;
+        if (res.status === 401) {
+          router.push(`${loginPath}?reason=session_expired`);
+          return;
         }
-      })();
+        if (!res.ok) {
+          setError("server_error");
+          setResolved(true);
+          return;
+        }
+        const body = await res.json();
+        if (cancelled) return;
+        const selected = selectRef.current
+          ? selectRef.current(body)
+          : (body as T);
+        setData(selected);
+        setError(null);
+        setResolved(true);
+      } catch {
+        if (cancelled) return;
+        setError("network");
+        setResolved(true);
+      }
     }
 
     check();
-
-    // When a page is restored from the back/forward cache (bfcache), the
-    // component tree is reused as-is and this effect does NOT re-run, so a
-    // stale session could otherwise keep rendering a previously-authed
-    // admin page without re-checking auth. `pageshow` fires on every
-    // navigation, including bfcache restores, and `event.persisted` is
-    // true only for the latter — re-run the auth check in that case.
-    function onPageShow(event: PageTransitionEvent) {
-      if (event.persisted) {
-        setResolved(false);
-        check();
-      }
-    }
-    window.addEventListener("pageshow", onPageShow);
-
     return () => {
       cancelled = true;
-      window.removeEventListener("pageshow", onPageShow);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skip, meEndpoint, loginPath, retryToken]);
+  }, [meEndpoint, loginPath, skip, attempt, router]);
 
-  function retry() {
-    if (skip) return;
-    setError(null);
-    setResolved(false);
-    setRetryToken((n) => n + 1);
-  }
-
-  // Cross-tab logout sync: redirect this tab to login as soon as any other
-  // tab for the same session logs out.
+  // bfcache: when the page is restored from the back/forward cache, re-check
+  // the session so a logged-out user can't see stale protected content.
   useEffect(() => {
     if (skip) return;
-
-    function handleLogoutSignal() {
-      router.replace(loginPath);
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) setAttempt((n) => n + 1);
     }
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, [skip]);
 
-    let channel: BroadcastChannel | null = null;
-    try {
-      if (typeof BroadcastChannel !== "undefined") {
-        channel = new BroadcastChannel(AUTH_CHANNEL);
-        channel.onmessage = (event: MessageEvent) => {
-          if (event.data === "logout") handleLogoutSignal();
-        };
-      }
-    } catch {
-      channel = null;
+  // Cross-tab logout: another tab broadcasting logout should send this tab to
+  // the login page too.
+  useEffect(() => {
+    if (skip) return;
+    function handleLogout() {
+      router.push(`${loginPath}?reason=session_expired`);
     }
-
     function handleStorage(event: StorageEvent) {
-      if (event.key === LOGOUT_STORAGE_KEY && event.newValue) {
-        handleLogoutSignal();
-      }
+      if (event.key === LOGOUT_EVENT) handleLogout();
     }
-
+    window.addEventListener(LOGOUT_EVENT, handleLogout);
     window.addEventListener("storage", handleStorage);
-
     return () => {
+      window.removeEventListener(LOGOUT_EVENT, handleLogout);
       window.removeEventListener("storage", handleStorage);
-      channel?.close();
     };
   }, [loginPath, skip, router]);
 
-  return { resolved, data, error, retry };
+  return {
+    resolved,
+    data,
+    error,
+    retry: () => setAttempt((n) => n + 1),
+  };
 }

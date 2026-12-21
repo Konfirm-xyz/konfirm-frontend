@@ -15,6 +15,11 @@
     "stagePrep": "Preparing your payment…",
     "stageSign": "Approve the payment in your wallet…",
     "stageSend": "Sending your payment…",
-    "stageConfirm": "Konfirming…"
+    "stageConfirm": "Konfirming…",
+    "pendingConfirmation": "Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, and you can close this page.",
+    "payMerchantHeading": "Pay {merchant}",
+    "defaultDescription": "Payment",
+    "feeBreakdown": "{amount} + {fee} fee",
+    "qrAriaLabel": "Open this payment request in your Stellar wallet"
   }
 }

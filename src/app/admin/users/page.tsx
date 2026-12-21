@@ -2,7 +2,7 @@
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
-import { API_BASE } from "@/lib/api";
+import { API_BASE, loadedOnlySearchHint } from "@/lib/api";
 import { formatAmount, formatUtcTimestamp } from "@/lib/format";
 
 interface UserRow {
@@ -30,6 +30,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -66,6 +67,7 @@ export default function AdminUsersPage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     try {
       const res = await fetch(`${API_BASE}/admin/users?limit=${PAGE_SIZE}&offset=${offset}`, { credentials: "include" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -74,7 +76,7 @@ export default function AdminUsersPage() {
       setOffset((prev) => prev + rows.length);
       setHasMore(rows.length === PAGE_SIZE);
     } catch {
-      setError(true);
+      setLoadMoreError(true);
     } finally {
       setLoadingMore(false);
     }
@@ -110,12 +112,19 @@ export default function AdminUsersPage() {
       ) : error ? (
         <div className="empty">
           Could not load users — try again.{" "}
-          <button type="button" className="btn btn-secondary" onClick={retry}>
+          <button type="button" className="secondary" onClick={retry}>
             Retry
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="empty">{users.length === 0 ? "No payer activity yet." : "No users match this search."}</div>
+        <div className="empty">
+          {users.length === 0
+            ? "No payer activity yet."
+            : hasMore
+              ? "No matches in the loaded rows — load more or refine your search."
+              ? loadedOnlySearchHint(search, users.length)
+              : "No users match this search."}
+        </div>
       ) : (
         <div className="admin-section">
           <div className="admin-table-wrap">
@@ -154,6 +163,11 @@ export default function AdminUsersPage() {
               <button type="button" className="secondary" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
+            )}
+            {loadMoreError && (
+              <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+                Could not load more — try again.
+              </p>
             )}
           </div>
         </div>
