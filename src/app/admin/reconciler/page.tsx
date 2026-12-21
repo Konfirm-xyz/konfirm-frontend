@@ -2,7 +2,8 @@
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { API_BASE } from "@/lib/api";
+import { API_BASE, apiGet } from "@/lib/api";
+import { wouldMoveForward } from "@/lib/reconciler";
 import { reportError } from "@/lib/report-error";
 import { formatUtcTimestamp } from "@/lib/format";
 import { wouldMoveForward } from "@/lib/reconciler-cursor";
@@ -23,11 +24,25 @@ export default function AdminReconcilerPage() {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState(false);
   const inFlight = useRef(false);
 
   async function load() {
-    const res = await fetch(`${API_BASE}/admin/reconciler/status`, { credentials: "include" });
-    if (res.ok) setStatus(await res.json());
+    setLoading(true);
+    try {
+      const result = await apiGet<ReconcilerStatus>("/admin/reconciler/status");
+      if (result.ok && result.data && typeof result.data === "object") {
+        setStatus(result.data);
+        setLoadError(false);
+      } else {
+        setStatus(null);
+        setLoadError(true);
+      }
+    } catch (err) {
+      reportError(err, { context: "admin reconciler status load failed" });
+      setStatus(null);
+      setLoadError(true);
+    }
     setLoading(false);
   }
 
@@ -37,12 +52,14 @@ export default function AdminReconcilerPage() {
     })();
   }, []);
 
+  // Without a loaded status the rewind guard can't be checked, so the form is disabled.
+  const statusUnknown = loading || !status;
   const validationError = wouldMoveForward(status?.value ?? null, target.trim());
 
   async function handleRewind(e: FormEvent) {
     e.preventDefault();
     if (inFlight.current) return;
-    if (validationError || !target.trim()) return;
+    if (statusUnknown || validationError || !target.trim()) return;
     if (
       !window.confirm(
         "Rewinding the reconciler cursor is a rare, deliberately manual operation. It is safe and idempotent — already-recorded payments are never duplicated — but only rewind to a known-good position, and prefer doing it while the reconciler process is stopped so it doesn't race the new cursor. Continue?",
@@ -87,6 +104,13 @@ export default function AdminReconcilerPage() {
       <div className="admin-section">
         {loading ? (
           <LoadingSpinner />
+        ) : loadError ? (
+          <div className="status error" role="alert">
+            Couldn&apos;t load the current cursor — rewind is disabled until it loads.{" "}
+            <button type="button" className="btn btn-ghost" onClick={() => load()}>
+              Try again
+            </button>
+          </div>
         ) : (
           <div className="admin-status-row">
             <div>
@@ -110,11 +134,12 @@ export default function AdminReconcilerPage() {
               autoComplete="off"
               spellCheck={false}
               value={target}
+              disabled={statusUnknown}
               onChange={(e) => setTarget(e.target.value)}
             />
             {validationError && target && <div className="hint" style={{ color: "var(--error)" }}>{validationError}</div>}
           </div>
-          <button type="submit" className="primary" disabled={submitting || !target.trim() || !!validationError}>
+          <button type="submit" className="primary" disabled={statusUnknown || submitting || !target.trim() || !!validationError}>
             Rewind
           </button>
         </form>
