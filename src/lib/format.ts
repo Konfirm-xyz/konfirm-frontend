@@ -39,12 +39,15 @@ const NON_ISO_CURRENCIES = new Set([USDC_CODE, "XLM", "EURC"]);
  * @returns The formatted amount string.
  */
 export function formatAmount(
-  value: string | number,
+  value: string | number | null | undefined,
   currency: string,
   locale?: string
 ): string {
-  const numeric = typeof value === "number" ? value : Number(value);
-  const safeValue = Number.isFinite(numeric) ? numeric : 0;
+  // Missing/malformed amounts render as a sentinel, never as a fake zero.
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "string" && value.trim() === "") return "—";
+  const safeValue = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(safeValue)) return "—";
 
   const code = (currency || "").trim().toUpperCase();
 
@@ -84,7 +87,7 @@ export function formatAmount(
  * @returns The formatted amount string with a " USDC" suffix.
  */
 export function formatUsdc(
-  value: string | number,
+  value: string | number | null | undefined,
   locale?: string
 ): string {
   return formatAmount(value, USDC_CODE, locale);
