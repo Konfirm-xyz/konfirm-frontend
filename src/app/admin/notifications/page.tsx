@@ -78,6 +78,7 @@ export default function AdminNotificationsPage() {
   const critical = items.filter((n) => n.severity === "critical").length;
   const warning = items.filter((n) => n.severity === "warning").length;
   const unknown = items.filter((n) => !isKnownSeverity(n.severity)).length;
+  const partialLabel = hasMore ? `of first ${items.length} loaded` : null;
 
   return (
     <div>
@@ -92,22 +93,28 @@ export default function AdminNotificationsPage() {
       <div className="admin-section">
         <div className="stat-grid">
           <div className="stat-card">
-            <div className="stat-label">Total</div>
+            <div className="stat-label">Total{partialLabel ? ` (${partialLabel})` : ""}</div>
             <div className="stat-value">{error ? "—" : items.length}</div>
           </div>
           <div className="stat-card">
-            <div className="stat-label">Critical</div>
+            <div className="stat-label">Critical{partialLabel ? ` (${partialLabel})` : ""}</div>
             <div className="stat-value stat-bad">{error ? "—" : critical}</div>
           </div>
           <div className="stat-card">
-            <div className="stat-label">Warning</div>
+            <div className="stat-label">Warning{partialLabel ? ` (${partialLabel})` : ""}</div>
             <div className="stat-value">{error ? "—" : warning}</div>
           </div>
           <div className="stat-card">
-            <div className="stat-label">Unknown</div>
+            <div className="stat-label">Unknown{partialLabel ? ` (${partialLabel})` : ""}</div>
             <div className="stat-value">{unknown}</div>
           </div>
         </div>
+        {partialLabel && (
+          <p className="hint">
+            Counts reflect only the {items.length} notification{items.length === 1 ? "" : "s"} loaded so far — more may
+            exist. Use &ldquo;Load more&rdquo; to widen the window.
+          </p>
+        )}
       </div>
 
       <div className="admin-section">
