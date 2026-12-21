@@ -258,12 +258,18 @@ function ActivityContent() {
             <Link href="/links" className="secondary">
               Payment links
             </Link>
-            <button type="button" className="secondary" onClick={handleLogout}>
-              Log out
+            <button type="button" className="secondary" onClick={handleLogout} disabled={loggingOut}>
+              {loggingOut ? "Logging out…" : "Log out"}
             </button>
           </div>
         )}
       </div>
+
+      {logoutError && (
+        <div className="status error" role="alert">
+          Couldn&apos;t log you out — check your connection and try again.
+        </div>
+      )}
 
       <div className="card">
         <div className="card-header">
