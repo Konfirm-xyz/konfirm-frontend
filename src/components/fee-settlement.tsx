@@ -1,22 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { TransactionBuilder, Operation } from "@stellar/stellar-sdk";
 import { API_BASE } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { formatUtcTimestamp } from "@/lib/format";
+import { verifySettlementXdr, type OwedTotal } from "@/lib/fee-settlement-verify";
 
 // Merchant-side fee settlement. Shows what the merchant owes, then clears it in
 // one transaction they sign in Freighter. The transaction moves money from the
 // merchant's own account to the fee account, and Konfirm only submits what the
 // merchant signed.
-
-interface OwedTotal {
-  asset_code: string;
-  asset_issuer: string | null;
-  amount: string;
-  payments: number;
-}
 
 const RESULT_TEXT: Record<string, string> = {
   op_underfunded: "Your balance is too low to cover the owed fees. Add funds, then try again.",
@@ -29,40 +22,6 @@ function describeFailure(body: { message?: unknown; result_codes?: unknown }): s
   const first = codes?.operations?.find((c) => RESULT_TEXT[c]) ?? codes?.transaction;
   if (first && RESULT_TEXT[first]) return RESULT_TEXT[first];
   return typeof body.message === "string" ? body.message : "The settlement couldn't be completed. Please try again.";
-}
-
-// Decode the backend-supplied XDR and confirm every payment operation matches
-// the owed totals already shown to the merchant. Fails closed on any mismatch
-// so a compromised or buggy backend can't redirect the settlement.
-function verifySettlementXdr(xdr: string, networkPassphrase: string, owed: OwedTotal[]): void {
-  const tx = TransactionBuilder.fromXDR(xdr, networkPassphrase);
-  const ops = "operations" in tx ? tx.operations : [];
-  const expected = new Map<string, number>();
-  for (const t of owed) {
-    const key = `${t.asset_code}:${t.asset_issuer ?? ""}`;
-    expected.set(key, (expected.get(key) ?? 0) + Number(t.amount));
-  }
-  const seen = new Map<string, number>();
-  for (const op of ops) {
-    if (op.type !== "payment") {
-      throw new Error("The fee payment contains an unexpected operation. Nothing was signed.");
-    }
-    const payment = op as Operation.Payment;
-    const asset = payment.asset;
-    const code = asset.isNative() ? "XLM" : asset.getCode();
-    const issuer = asset.isNative() ? "" : asset.getIssuer();
-    const key = `${code}:${issuer}`;
-    seen.set(key, (seen.get(key) ?? 0) + Number(payment.amount));
-  }
-  if (seen.size !== expected.size) {
-    throw new Error("The fee payment doesn't match the fees shown. Nothing was signed.");
-  }
-  for (const [key, amount] of expected) {
-    const got = seen.get(key);
-    if (got === undefined || Math.abs(got - amount) > 1e-7) {
-      throw new Error("The fee payment doesn't match the fees shown. Nothing was signed.");
-    }
-  }
 }
 
 export default function FeeSettlement({ address }: { address: string }) {
@@ -130,7 +89,7 @@ export default function FeeSettlement({ address }: { address: string }) {
       const result = await submitted.json().catch(() => ({}));
       if (!submitted.ok) throw Object.assign(new Error(describeFailure(result)), { handled: true });
 
-      setSettledAt(formatUtcTimestamp(new Date()));
+      setSettledAt(formatUtcTimestamp(new Date().toISOString()));
       setStatus({ text: "Fees settled. Thank you.", error: false });
       await load().catch((refreshErr) => {
         console.warn("[konfirm fees] totals refresh failed after successful settlement", refreshErr);
@@ -148,7 +107,24 @@ export default function FeeSettlement({ address }: { address: string }) {
     }
   }
 
-  if (!totals || totals.length === 0) return null;
+  const statusLine = status && (
+    <div role="status" className={`status${status.error ? " error" : ""}`}>{status.text}</div>
+  );
+  const settledLine = settledAt && <div className="sub">Settled at {settledAt}</div>;
+
+  if (!totals || totals.length === 0) {
+    // Nothing owed and nothing settled this session: stay hidden. After a full
+    // settlement the refreshed totals are empty too, but the merchant still
+    // needs to see the confirmation, so keep the card (minus the button).
+    if (!settledAt) return null;
+    return (
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="merchant-label">Platform fees owed</div>
+        {statusLine}
+        {settledLine}
+      </div>
+    );
+  }
 
   return (
     <div className="card" style={{ marginBottom: 16 }}>
@@ -170,8 +146,8 @@ export default function FeeSettlement({ address }: { address: string }) {
           <button type="button" className="primary" disabled={busy} onClick={settle}>
             Settle fees
           </button>
-          {status && <div className={`status${status.error ? " error" : ""}`}>{status.text}</div>}
-          {settledAt && <div className="sub">Settled at {settledAt}</div>}
+          {statusLine}
+          {settledLine}
         </>
       )}
     </div>
