@@ -50,6 +50,7 @@ export default function AdminLoginPage() {
               id="email"
               type="email"
               autoComplete="username"
+              autoFocus
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
