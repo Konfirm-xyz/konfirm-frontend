@@ -238,7 +238,6 @@ function ActivityContent() {
     <div className="wrap">
       {isAdminPreview && (
         <div
-          role="banner"
           style={{
             background: "var(--warn, #b45309)",
             color: "#fff",
@@ -288,18 +287,22 @@ function ActivityContent() {
         )}
 
         <div className="filters">
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              className={`chip ${statusFilter === f.value ? "chip-active" : ""}`}
-              onClick={() => setStatusFilter(f.value)}
-            >
-              {f.label}
-            </button>
-          ))}
+          <div role="group" aria-label="Filter by status" style={{ display: "contents" }}>
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={statusFilter === f.value}
+                className={`chip ${statusFilter === f.value ? "chip-active" : ""}`}
+                onClick={() => setStatusFilter(f.value)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <select
             className="select"
+            aria-label="Date range"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as DateRangePreset)}
           >
@@ -320,6 +323,8 @@ function ActivityContent() {
                 <button
                   type="button"
                   className="payment-summary"
+                  aria-expanded={expandedId === p.id}
+                  aria-controls={`payment-${p.id}`}
                   onClick={() => setExpandedId(expandedId === p.id ? null : p.id)}
                 >
                   <span className="payment-amount">{formatAmount(Number(p.net_usdc), p.asset_code)}</span>
@@ -332,7 +337,7 @@ function ActivityContent() {
                   <span className="payment-time">{new Date(p.created_at).toLocaleString()}</span>
                 </button>
                 {expandedId === p.id && (
-                  <div className="payment-detail">
+                  <div id={`payment-${p.id}`} className="payment-detail">
                     <div>
                       <strong>From:</strong> {p.payer_address}
                     </div>
