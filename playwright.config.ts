@@ -3,6 +3,13 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Playwright configuration for end-to-end browser tests.
  *
+ * Specs live under `e2e/` and use Playwright's default `.spec.ts` naming.
+ * `testDir: ./e2e` alone keeps Playwright away from the vitest unit tests
+ * under `src/`, which cannot run under the Playwright runner.
+ */
+export default defineConfig({
+  testDir: "./e2e",
+  testMatch: "**/*.spec.ts",
  * Browser specs live under e2e/. Vitest runs the unit tests under src/.
  */
 export default defineConfig({

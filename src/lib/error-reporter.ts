@@ -20,7 +20,12 @@ type ErrorReport = {
   timestamp: string;
 };
 
-const ENDPOINT = process.env.NEXT_PUBLIC_ERROR_REPORT_ENDPOINT;
+const getEndpoint = () => process.env.NEXT_PUBLIC_ERROR_REPORT_ENDPOINT;
+
+/** Whether crash reports are actually sent anywhere. */
+export function isErrorReportingEnabled(): boolean {
+  return Boolean(getEndpoint());
+}
 
 function serializeError(error: unknown): { message: string; stack?: string } {
   if (error instanceof Error) {
@@ -44,7 +49,8 @@ export function reportError(
   error: unknown,
   source: ErrorReport["source"],
 ): void {
-  if (!ENDPOINT) {
+  const endpoint = getEndpoint();
+  if (!endpoint) {
     return;
   }
 
@@ -60,7 +66,7 @@ export function reportError(
   };
 
   try {
-    void fetch(ENDPOINT, {
+    void fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
