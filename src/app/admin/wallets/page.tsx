@@ -26,6 +26,7 @@ export default function AdminWalletsPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -47,11 +48,14 @@ export default function AdminWalletsPage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     const result = await apiFetch<WalletRow[]>(`/admin/wallets?limit=${PAGE_SIZE}&offset=${offset}`);
     if (result.ok && result.data) {
       setWallets((prev) => [...prev, ...result.data!]);
       setOffset((prev) => prev + result.data!.length);
       setHasMore(result.data.length === PAGE_SIZE);
+    } else {
+      setLoadMoreError(true);
     }
     setLoadingMore(false);
   }
@@ -126,6 +130,11 @@ export default function AdminWalletsPage() {
             <button className="secondary" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 12 }}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
+          )}
+          {loadMoreError && (
+            <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+              Could not load more — try again.
+            </p>
           )}
         </div>
       )}

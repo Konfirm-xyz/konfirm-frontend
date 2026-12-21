@@ -30,6 +30,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -66,6 +67,7 @@ export default function AdminUsersPage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     try {
       const res = await fetch(`${API_BASE}/admin/users?limit=${PAGE_SIZE}&offset=${offset}`, { credentials: "include" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -74,7 +76,7 @@ export default function AdminUsersPage() {
       setOffset((prev) => prev + rows.length);
       setHasMore(rows.length === PAGE_SIZE);
     } catch {
-      setError(true);
+      setLoadMoreError(true);
     } finally {
       setLoadingMore(false);
     }
@@ -161,6 +163,11 @@ export default function AdminUsersPage() {
               <button type="button" className="secondary" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
+            )}
+            {loadMoreError && (
+              <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+                Could not load more — try again.
+              </p>
             )}
           </div>
         </div>
