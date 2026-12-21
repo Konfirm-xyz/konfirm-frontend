@@ -7,6 +7,9 @@ import PasswordInput from "@/components/PasswordInput";
 import { apiFetch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 
+type SignupField = "name" | "email" | "password" | "address";
+type SignupFieldErrors = Partial<Record<SignupField, string>>;
+
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -15,6 +18,7 @@ function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [address, setAddress] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
   const [status, setStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -45,15 +49,39 @@ function SignupForm() {
   // block signing up.
   const referralCode = searchParams.get("ref");
 
+  function clearFieldError(field: SignupField) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setStatus("");
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const addressTrimmed = address.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(addressTrimmed)) {
-      setStatus("Enter a valid Stellar G... address.");
+    const errors: SignupFieldErrors = {};
+    const emailInput = e.currentTarget.elements.namedItem("email");
+
+    if (!name.trim()) errors.name = "Enter your business name.";
+    if (emailInput instanceof HTMLInputElement) {
+      if (emailInput.validity.valueMissing) errors.email = "Enter your email address.";
+      else if (emailInput.validity.typeMismatch) errors.email = "Enter a valid email address.";
+    }
+    if (password.length < 8) errors.password = "Use at least 8 characters for your password.";
+    if (!/^G[A-Z2-7]{55}$/.test(addressTrimmed)) errors.address = "Enter a valid Stellar G... address.";
+
+    setStatus("");
+    setFieldErrors(errors);
+    const firstInvalidField = (Object.keys(errors) as SignupField[])[0];
+    if (firstInvalidField) {
+      document.getElementById(firstInvalidField)?.focus();
       return;
     }
+
     setSubmitting(true);
-    setStatus("");
     try {
       const result = await apiPost("/auth/signup", {
         name,
@@ -87,7 +115,7 @@ function SignupForm() {
             You were referred by another merchant — this is credited automatically, nothing else to do.
           </div>
         )}
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="field">
             <label htmlFor="name">Business name</label>
             <input
@@ -98,10 +126,14 @@ function SignupForm() {
               required
               maxLength={120}
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={Boolean(status)}
-              aria-describedby={status ? "form-status" : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                clearFieldError("name");
+              }}
+              aria-invalid={fieldErrors.name ? true : undefined}
+              aria-describedby={fieldErrors.name ? "name-error" : undefined}
             />
+            {fieldErrors.name && <div id="name-error" className="hint" style={{ color: "var(--error)" }}>{fieldErrors.name}</div>}
           </div>
           <div className="field">
             <label htmlFor="email">Email</label>
@@ -111,10 +143,14 @@ function SignupForm() {
               autoComplete="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={Boolean(status)}
-              aria-describedby={status ? "form-status" : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldError("email");
+              }}
+              aria-invalid={fieldErrors.email ? true : undefined}
+              aria-describedby={fieldErrors.email ? "email-error" : undefined}
             />
+            {fieldErrors.email && <div id="email-error" className="hint" style={{ color: "var(--error)" }}>{fieldErrors.email}</div>}
           </div>
           <div className="field">
             <label htmlFor="password">Password</label>
@@ -125,11 +161,15 @@ function SignupForm() {
               maxLength={72}
               required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={Boolean(status)}
-              aria-describedby={status ? "form-status" : undefined}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clearFieldError("password");
+              }}
+              aria-invalid={fieldErrors.password ? true : undefined}
+              aria-describedby={fieldErrors.password ? "password-error password-hint" : "password-hint"}
             />
-            <div className="hint">At least 8 characters (72 max).</div>
+            {fieldErrors.password && <div id="password-error" className="hint" style={{ color: "var(--error)" }}>{fieldErrors.password}</div>}
+            <div id="password-hint" className="hint">At least 8 characters (72 max).</div>
           </div>
           <div className="field">
             <label htmlFor="address">Your Stellar payout address</label>
@@ -140,11 +180,15 @@ function SignupForm() {
               autoComplete="off"
               required
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              aria-invalid={Boolean(status)}
-              aria-describedby={status ? "form-status" : undefined}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                clearFieldError("address");
+              }}
+              aria-invalid={fieldErrors.address ? true : undefined}
+              aria-describedby={fieldErrors.address ? "address-error address-hint" : "address-hint"}
             />
-            <div className="hint">This is where your payments land — Konfirm never holds your funds.</div>
+            {fieldErrors.address && <div id="address-error" className="hint" style={{ color: "var(--error)" }}>{fieldErrors.address}</div>}
+            <div id="address-hint" className="hint">This is where your payments land — Konfirm never holds your funds.</div>
           </div>
           <button type="submit" className="primary" disabled={submitting}>
             {submitting ? "Creating account…" : "Create account"}

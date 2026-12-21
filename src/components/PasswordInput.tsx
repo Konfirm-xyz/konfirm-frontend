@@ -37,18 +37,3 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
 );
 
 export default PasswordInput;
-  return (
-    <div className="password-input">
-      <input id={inputId} type={visible ? "text" : "password"} {...props} />
-      <button
-        type="button"
-        className="password-toggle"
-        onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? "Hide password" : "Show password"}
-        aria-controls={inputId}
-      >
-        {visible ? "Hide" : "Show"}
-      </button>
-    </div>
-  );
-}
