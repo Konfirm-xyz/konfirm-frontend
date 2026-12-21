@@ -17,8 +17,19 @@ import type { NextRequest } from "next/server";
 // end result as before this file existed.
 const ADMIN_COOKIE = "konfirm_admin_session";
 const MERCHANT_COOKIE = "konfirm_session";
-const MERCHANT_PROTECTED_PATHS = ["/new", "/activity", "/cashout", "/referrals"];
+const MERCHANT_PROTECTED_PATHS = ["/new", "/activity", "/cashout", "/referrals", "/links"];
 const MERCHANT_PROTECTED_PATH_SET = new Set(MERCHANT_PROTECTED_PATHS);
+
+// Every authenticated-only route group gets X-Robots-Tag: noindex, nofollow.
+// Derived from MERCHANT_PROTECTED_PATHS plus the admin and pay route groups so
+// the noindex list can't drift from the protected-path list.
+const NOINDEX_PREFIXES = ["/admin", "/pay", ...MERCHANT_PROTECTED_PATHS];
+
+function isNoindexPath(pathname: string): boolean {
+  return NOINDEX_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -27,7 +38,11 @@ export function proxy(request: NextRequest) {
     if (!request.cookies.has(ADMIN_COOKIE)) {
       return NextResponse.redirect(new URL("/admin/login", request.url));
     }
-    return NextResponse.next();
+    const response = NextResponse.next();
+    if (isNoindexPath(pathname)) {
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    return response;
   }
 
   if (MERCHANT_PROTECTED_PATH_SET.has(pathname) && !request.cookies.has(MERCHANT_COOKIE)) {
@@ -39,7 +54,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (isNoindexPath(pathname)) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return response;
 }
 
 // Next's compiler statically parses this array at build time without
@@ -50,5 +69,5 @@ export function proxy(request: NextRequest) {
 // MERCHANT_PROTECTED_PATHS by hand, which proxy()'s own matching logic
 // above still uses as the single source of truth for behavior.
 export const config = {
-  matcher: ["/admin/:path*", "/new", "/activity", "/cashout", "/referrals"],
+  matcher: ["/admin/:path*", "/pay/:path*", "/new", "/activity", "/cashout", "/referrals", "/links"],
 };
