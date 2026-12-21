@@ -81,12 +81,13 @@ export default function AdminBazaarPage() {
   }, [filter, filterRestored]);
 
   async function handleReview(listing: Listing, status: "approved" | "rejected") {
-    if (status === "approved") {
-      const confirmed = window.confirm(
-        `Approve "${listing.name || listing.url}"? This publishes the listing to the public discovery manifest (/.well-known/x402-bazaar.json), making it visible to other agents.`
-      );
-      if (!confirmed) return;
-    }
+    const listingName = listing.name || listing.url;
+    const confirmationMessage =
+      status === "approved"
+        ? `Approve "${listingName}"? This publishes the listing to the public discovery manifest (/.well-known/x402-bazaar.json), making it visible to other agents.`
+        : `Reject "${listingName}"? This keeps the listing out of the public discovery manifest (/.well-known/x402-bazaar.json).`;
+    if (!window.confirm(confirmationMessage)) return;
+
     setPendingId(listing.id);
     setActionError(null);
     const verb = status === "approved" ? "approve" : "reject";
