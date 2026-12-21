@@ -8,6 +8,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { API_BASE } from "@/lib/api";
+import { formatAmount } from "@/lib/format";
 
 interface Payment {
   id: string;
@@ -22,10 +23,6 @@ interface MerchantPreview {
   merchant_id: string;
   merchant_name: string;
   merchant_email: string;
-}
-
-function formatAmount(amount: number, code: string): string {
-  return code === "USDC" ? `$${amount.toFixed(2)}` : `${amount.toFixed(2)} ${code}`;
 }
 
 // Read the bearer token once, then strip it from the address bar so it never
@@ -170,7 +167,7 @@ export default function MerchantPreviewPage() {
               ))
             ) : (
               <>
-                $0.00 <small>received</small>
+                {formatAmount(0, "USDC")} <small>received</small>
               </>
             )}
           </div>

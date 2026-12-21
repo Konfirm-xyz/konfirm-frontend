@@ -1,110 +1,110 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
+import AdminNav from "@/components/admin/AdminNav";
 import { apiPost } from "@/lib/api";
 import { notifyLogout, useRequireAuth } from "@/lib/useAuth";
 
-interface AdminMe {
-  id: string;
-  email: string;
-  role: string;
-}
-
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { resolved, data, error, retry } = useRequireAuth<AdminMe>({
-  const isLoginPage = pathname === "/admin/login";
+  const pathname = usePathname();
+  const { user, loading } = useRequireAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
-
-  // Close the mobile sidebar whenever the route changes so the newly loaded
-  // page isn't left covered by the open overlay.
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
-
-  // The login page itself never needs this check — running it there too
-  // would just redirect straight back to itself.
-  const { resolved, data: admin } = useRequireAuth<Admin>({
-    meEndpoint: "/admin/auth/me",
-    loginPath: "/admin/login",
-  });
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (error) {
-      // Auth check failed for a non-auth reason; surface retry UI below.
-    }
-  }, [error]);
+    if (!sidebarOpen) return;
 
-  async function handleLogout() {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    setLogoutError(null);
-    try {
-      const result = await apiPost("/admin/auth/logout");
-      if (!result.ok) {
-        setLogoutError("Logout failed. Please try again.");
-        return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSidebarOpen(false);
       }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (sidebarOpen) {
+      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      firstFocusable?.focus();
+    } else {
+      toggleRef.current?.focus();
+    }
+  }, [sidebarOpen]);
+
+  const handleLogout = async () => {
+    setError(null);
+    const result = await apiPost("/admin/auth/logout");
+    if (result.ok) {
       notifyLogout();
       router.push("/admin/login");
-    } finally {
-      setLoggingOut(false);
+    } else {
+      setError(result.error ?? "Logout failed");
     }
+  };
+
+  if (loading) {
+    return <div className="admin-loading">Loading…</div>;
   }
 
-  if (error) {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-6">
-        <div role="alert" className="max-w-sm space-y-4 text-center">
-          <p className="text-sm text-gray-600">
-            Couldn&apos;t reach the server to verify your admin session.
-          </p>
-          <button
-            type="button"
-            onClick={retry}
-            className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white"
-          >
-            Try again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!resolved || !data) {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-6">
-        <p className="text-sm text-gray-500">Loading…</p>
-      </div>
-    );
+  if (!user) {
+    return null;
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b px-6 py-3">
-        <span className="text-sm font-medium">Admin</span>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-gray-600">{data.email}</span>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            className="rounded-md border px-3 py-1.5 text-sm"
-          >
-            {loggingOut ? "Logging out…" : "Log out"}
-          </button>
-        </div>
+    <div className="admin-shell">
+      <header className="admin-header">
+        <button
+          ref={toggleRef}
+          type="button"
+          className="admin-nav-toggle"
+          aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
+          aria-expanded={sidebarOpen}
+          aria-controls="admin-sidebar"
+          onClick={() => setSidebarOpen((open) => !open)}
+        >
+          ☰
+        </button>
+        <span className="admin-title">Admin</span>
       </header>
-      {logoutError && (
-        <p className="px-6 py-2 text-sm text-red-600">{logoutError}</p>
+
+      <aside
+        id="admin-sidebar"
+        ref={sidebarRef}
+        className="admin-sidebar"
+        data-open={sidebarOpen}
+      >
+        <AdminNav onLogout={handleLogout} />
+      </aside>
+
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="admin-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setSidebarOpen(false)}
+        />
       )}
-      <main className="p-6">{children}</main>
+
+      <main
+        className="admin-main"
+        aria-hidden={sidebarOpen || undefined}
+        inert={sidebarOpen ? "" : undefined}
+      >
+        {error && (
+          <div role="alert" className="admin-error">
+            {error}
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

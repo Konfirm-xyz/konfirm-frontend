@@ -112,6 +112,20 @@ const securityHeaders = [
   },
 ];
 
+// Authenticated-only route groups that must never be indexed. Kept in sync
+// with MERCHANT_PROTECTED_PATHS in proxy.ts (issue #299) so the two lists
+// can't drift the way #236 did. Each entry gets an X-Robots-Tag noindex,
+// nofollow header covering the route and all nested paths.
+const noindexRoutes = [
+  "/admin",
+  "/pay",
+  "/activity",
+  "/cashout",
+  "/new",
+  "/referrals",
+  "/links",
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Don't advertise the framework via `X-Powered-By: Next.js` on every
@@ -123,24 +137,15 @@ const nextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
-      {
-        source: "/admin/:path*",
+      ...noindexRoutes.map((route) => ({
+        source: `${route}/:path*`,
         headers: [
           {
             key: "X-Robots-Tag",
             value: "noindex, nofollow",
           },
         ],
-      },
-      {
-        source: "/pay/:path*",
-        headers: [
-          {
-            key: "X-Robots-Tag",
-            value: "noindex, nofollow",
-          },
-        ],
-      },
+      })),
     ];
   },
   async rewrites() {
