@@ -36,7 +36,8 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     document.documentElement.lang = locale;
   }, [locale]);
 
-  const [loadingText, setLoadingText] = useState(t("loading"));
+  // Only the error state is stored; the loading text is resolved at render
+  // time so it always uses the active locale's messages.
   const [loadingIsError, setLoadingIsError] = useState(false);
   const [linkData, setLinkData] = useState<LinkData | null>(null);
   const [showQr, setShowQr] = useState(true);
@@ -50,24 +51,37 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const alreadyConfirmed = useRef(false);
   const sharedMuxedId = useRef<string | null>(null);
   const connectInFlight = useRef(false);
+  const cancelledRef = useRef(false);
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
 
   const amountDisplay = linkData ? formatAmount(linkData.amount_usdc, linkData.currency, locale) : "";
-  const feeUsdc = Number(linkData?.fee_usdc ?? 0);
-  const feeDisplay = linkData?.fee_usdc ? formatAmount(linkData.fee_usdc, "USDC", locale) : "";
+  // The backend builds the fee leg in the same asset as the payment, so the
+  // fee is denominated in the link's currency, not always USDC.
+  const feeAmount = Number(linkData?.fee_usdc ?? 0);
+  const feeDisplay = linkData?.fee_usdc ? formatAmount(linkData.fee_usdc, linkData.currency, locale) : "";
   const totalDisplay = linkData
-    ? formatAmount(Number(linkData.amount_usdc) + feeUsdc, linkData.currency, locale)
+    ? formatAmount(Number(linkData.amount_usdc) + feeAmount, linkData.currency, locale)
     : "";
 
   function setStatusMsg(msg: string, isError = false) {
+    if (cancelledRef.current) return;
     setStatus(msg);
     setStatusIsError(isError);
   }
 
   function showSuccess(payment: ConfirmedPayment) {
+    if (cancelledRef.current) return;
     if (alreadyConfirmed.current) return; // either path can win; only act on the first
     alreadyConfirmed.current = true;
+    // The reserved session is spent once paid; drop it so reopening this
+    // (reusable) link reserves a fresh muxed_id instead of replaying the old
+    // receipt. The tx stays in component state for the success view.
+    try {
+      sessionStorage.removeItem(`konfirm:muxed_id:${linkId}`);
+    } catch {
+      // sessionStorage unavailable — ignore
+    }
     setConfirmed(payment);
   }
 
@@ -81,10 +95,24 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     intervalMs: number,
   ): Promise<ConfirmedPayment | null> {
     for (let i = 0; i < attempts; i++) {
-      if (alreadyConfirmed.current) return null;
+      if (cancelledRef.current || alreadyConfirmed.current) return null;
       const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
+      if (cancelledRef.current) return null;
+      if (alreadyConfirmed.current) return null;
+      try {
+        const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
+        if (res.ok) {
+          const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
+          if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
+        }
+      } catch {
+        // A network blip or malformed body must not reject the chain; keep polling.
+      const res = await fetch(
+        `${API_BASE}/links/${encodeURIComponent(pollLinkId)}/sessions/${encodeURIComponent(muxedId)}`,
+      );
       if (res.ok) {
         const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
+        if (cancelledRef.current) return null;
         if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
       }
       await new Promise((r) => setTimeout(r, intervalMs));
@@ -100,7 +128,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     let lastError: Error | undefined;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const candidateId = randomMuxedId();
-      const res = await fetch(`${API_BASE}/links/${linkId}/sessions`, {
+      const res = await fetch(`${API_BASE}/links/${encodeURIComponent(linkId)}/sessions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ muxed_id: candidateId }),
@@ -120,16 +148,20 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   // Freighter still works on its own.
   async function setupQrPayment(muxedId: string) {
     try {
-      const res = await fetch(`${API_BASE}/payments/pay-uri?linkId=${linkId}&muxed_id=${muxedId}`);
+      const query = new URLSearchParams({ linkId, muxed_id: muxedId });
+      const res = await fetch(`${API_BASE}/payments/pay-uri?${query.toString()}`);
       const body = await res.json();
+      if (cancelledRef.current) return;
       if (!res.ok) throw new Error(body.message || "could not build a payment request");
       const qr = qrcode(0, "M");
       qr.addData(body.uri);
       qr.make();
+      if (cancelledRef.current) return;
       setQrSvg(qr.createSvgTag(5, 8));
       setQrUri(body.uri);
     } catch (err) {
       reportError("checkout: QR setup failed", err);
+      if (cancelledRef.current) return;
       setShowQr(false);
     }
   }
@@ -148,9 +180,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       // Reserved once for the whole checkout (see init below) so the QR
       // code and this button race toward the same session — whichever the
       // payer actually completes is the one that lands.
-      const muxedId = sharedMuxedId.current!;
+      const muxedId = sharedMuxedId.current;
+      if (!muxedId) {
+        throw new Error("Your payment session isn't ready yet. Please wait a moment and try again.");
+      }
 
-      const prepRes = await fetch(`${API_BASE}/payments/prepare-tx?linkId=${linkId}&muxed_id=${muxedId}&payer=${payerAddress}`);
+      const prepQuery = new URLSearchParams({ linkId, muxed_id: muxedId, payer: payerAddress });
+      const prepRes = await fetch(`${API_BASE}/payments/prepare-tx?${prepQuery.toString()}`);
       const prep = await prepRes.json();
       if (!prepRes.ok) throw new Error(prep.message || "could not prepare transaction");
 
@@ -188,17 +224,6 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       if (result) {
         showSuccess(result);
       } else {
-        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, and you can close this page.", true);
-      }
-    } catch (err) {
-      console.error("[konfirm checkout]", err);
-      setStatusMsg(friendlyMessage(err), true);
-    } finally {
-      connectInFlight.current = false;
-      setConnecting(false);
-    }
-  }
+        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, 
 
-  // … rest of component unchanged …
-  return null;
-}
+/* … truncated 310 chars — edit only what you need near the top … */

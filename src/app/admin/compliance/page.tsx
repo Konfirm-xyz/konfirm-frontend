@@ -108,7 +108,7 @@ export default function AdminCompliancePage() {
                     <td>
                       <button
                         type="button"
-                        className="btn btn-secondary"
+                        className="secondary"
                         disabled={pendingId === entry.id}
                         onClick={() => handleUnblock(entry)}
                       >

@@ -40,7 +40,8 @@ export default function AdminFeeRevenuePage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [daily, setDaily] = useState<DailyRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [summaryError, setSummaryError] = useState(false);
+  const [dailyError, setDailyError] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -50,7 +51,8 @@ export default function AdminFeeRevenuePage() {
       ]);
       if (summaryResult.ok && summaryResult.data) setSummary(summaryResult.data);
       if (dailyResult.ok && dailyResult.data) setDaily(dailyResult.data);
-      setError(!summaryResult.ok || !dailyResult.ok);
+      setSummaryError(!summaryResult.ok || !summaryResult.data);
+      setDailyError(!dailyResult.ok || !dailyResult.data);
       setLoading(false);
     })();
   }, []);
@@ -85,10 +87,15 @@ export default function AdminFeeRevenuePage() {
                 <div className="stat-value">{summary ? summary.payment_count.toLocaleString() : "—"}</div>
               </div>
             </div>
+            {summaryError && (
+              <div role="alert" className="empty">
+                Could not load fee revenue summary — try again.
+              </div>
+            )}
           </div>
 
           <div className="admin-section">
-            {error ? (
+            {dailyError ? (
               <div className="empty">Could not load fee revenue — try again.</div>
             ) : daily.length === 0 ? (
               <div className="empty">No settled payments in the last 30 days.</div>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { API_BASE } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { formatUtcTimestamp } from "@/lib/format";
+import { wouldMoveForward } from "@/lib/reconciler-cursor";
 
 interface ReconcilerStatus {
   value: string | null;
@@ -13,23 +14,6 @@ interface ReconcilerStatus {
 
 function formatDate(iso: string | null): string {
   return iso ? formatUtcTimestamp(iso) : "—";
-}
-
-// Mirrors the backend's own guard (AdminReconcilerService) so an operator
-// sees the constraint before the request round-trips, not after a 400.
-function wouldMoveForward(current: string | null, target: string): string | null {
-  if (!target) return null;
-  if (target !== "now" && !/^\d+$/.test(target)) {
-    return "Must be digits only, or the literal word \"now\".";
-  }
-  if (!current || current === "now") return null;
-  if (target === "now") {
-    return 'Cannot jump to "now" from a real position — that skips every unprocessed payment since then.';
-  }
-  if (BigInt(target) > BigInt(current)) {
-    return "This is ahead of the current position — the cursor can only move backward.";
-  }
-  return null;
 }
 
 export default function AdminReconcilerPage() {
