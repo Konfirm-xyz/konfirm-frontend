@@ -57,6 +57,46 @@ describe("FeeSettlement", () => {
     expect(screen.queryByText(/Platform fees owed/i)).not.toBeInTheDocument();
   });
 
+  it("shows the install-Freighter prompt when clicked before the availability check resolves", async () => {
+    const user = userEvent.setup();
+    const { default: freighterApi } = await import("@stellar/freighter-api");
+    // Availability check never resolves during this test.
+    vi.mocked(freighterApi.isConnected).mockImplementationOnce(() => new Promise(() => {}));
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/fees/owed")) return Promise.resolve(jsonResponse({ totals: OWED }));
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<FeeSettlement address={MERCHANT} />);
+
+    const button = await screen.findByRole("button", { name: /Settle fees/i });
+    if (!(button as HTMLButtonElement).disabled) {
+      await user.click(button);
+    }
+
+    expect(await screen.findByText(/Freighter browser extension required/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Something went wrong settling fees/i)).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/backend/fees/settlements", expect.anything());
+  });
+
+  it("shows the install-Freighter prompt when Freighter is not installed", async () => {
+    const { default: freighterApi } = await import("@stellar/freighter-api");
+    vi.mocked(freighterApi.isConnected).mockResolvedValueOnce({ isConnected: false } as never);
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/fees/owed")) return Promise.resolve(jsonResponse({ totals: OWED }));
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<FeeSettlement address={MERCHANT} />);
+
+    expect(await screen.findByText(/Freighter browser extension required/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Settle fees/i })).not.toBeInTheDocument();
+  });
+
   it("keeps the success message and timestamp visible after a full settlement empties the totals", async () => {
     const user = userEvent.setup();
     let owedCalls = 0;
