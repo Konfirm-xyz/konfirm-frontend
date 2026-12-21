@@ -51,6 +51,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const alreadyConfirmed = useRef(false);
   const sharedMuxedId = useRef<string | null>(null);
   const connectInFlight = useRef(false);
+  const cancelledRef = useRef(false);
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -64,11 +65,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     : "";
 
   function setStatusMsg(msg: string, isError = false) {
+    if (cancelledRef.current) return;
     setStatus(msg);
     setStatusIsError(isError);
   }
 
   function showSuccess(payment: ConfirmedPayment) {
+    if (cancelledRef.current) return;
     if (alreadyConfirmed.current) return; // either path can win; only act on the first
     alreadyConfirmed.current = true;
     // The reserved session is spent once paid; drop it so reopening this
@@ -92,6 +95,9 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     intervalMs: number,
   ): Promise<ConfirmedPayment | null> {
     for (let i = 0; i < attempts; i++) {
+      if (cancelledRef.current || alreadyConfirmed.current) return null;
+      const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
+      if (cancelledRef.current) return null;
       if (alreadyConfirmed.current) return null;
       try {
         const res = await fetch(`${API_BASE}/links/${pollLinkId}/sessions/${muxedId}`);
@@ -106,6 +112,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       );
       if (res.ok) {
         const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
+        if (cancelledRef.current) return null;
         if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
       }
       await new Promise((r) => setTimeout(r, intervalMs));
@@ -144,14 +151,17 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       const query = new URLSearchParams({ linkId, muxed_id: muxedId });
       const res = await fetch(`${API_BASE}/payments/pay-uri?${query.toString()}`);
       const body = await res.json();
+      if (cancelledRef.current) return;
       if (!res.ok) throw new Error(body.message || "could not build a payment request");
       const qr = qrcode(0, "M");
       qr.addData(body.uri);
       qr.make();
+      if (cancelledRef.current) return;
       setQrSvg(qr.createSvgTag(5, 8));
       setQrUri(body.uri);
     } catch (err) {
       reportError("checkout: QR setup failed", err);
+      if (cancelledRef.current) return;
       setShowQr(false);
     }
   }
