@@ -142,7 +142,7 @@ export default function AdminPayLinksPage() {
               {hasMore ? " (more available)" : ""}
             </span>
             {hasMore && (
-              <button className="btn" onClick={loadMore} disabled={loadingMore}>
+              <button className="secondary" onClick={loadMore} disabled={loadingMore}>
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
             )}

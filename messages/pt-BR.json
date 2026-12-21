@@ -15,6 +15,11 @@
     "stagePrep": "Preparando seu pagamento…",
     "stageSign": "Aprove o pagamento na sua carteira…",
     "stageSend": "Enviando seu pagamento…",
-    "stageConfirm": "Confirmando…"
+    "stageConfirm": "Confirmando…",
+    "pendingConfirmation": "Seu pagamento foi enviado, mas ainda não foi confirmado na Stellar. Isso pode levar alguns minutos em uma rede movimentada. Você não precisa pagar novamente: o comerciante verá assim que for confirmado, e você pode fechar esta página.",
+    "payMerchantHeading": "Pagar {merchant}",
+    "defaultDescription": "Pagamento",
+    "feeBreakdown": "{amount} + {fee} de taxa",
+    "qrAriaLabel": "Abrir esta solicitação de pagamento na sua carteira Stellar"
   }
 }

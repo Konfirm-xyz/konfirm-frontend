@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+};
 
 export default function NotFound() {
   return (
@@ -12,8 +17,8 @@ export default function NotFound() {
           We couldn&apos;t find the page you were looking for. It may have moved or the link may be
           out of date.
         </p>
-        <Link href="/login" className="primary" style={{ display: "inline-block", textAlign: "center" }}>
-          Back to login
+        <Link href="/" className="primary" style={{ display: "inline-block", textAlign: "center" }}>
+          Go to homepage
         </Link>
       </div>
     </div>
