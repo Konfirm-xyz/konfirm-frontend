@@ -17,12 +17,15 @@ export type CheckoutMessageKey = keyof CheckoutMessages;
 const SUPPORTED_LOCALES = ["pt-BR", "en"] as const;
 type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
-function bestLocale(lang: string): SupportedLocale {
+export function bestLocale(lang: string): SupportedLocale {
   // Exact match first (e.g. "pt-BR")
   if ((SUPPORTED_LOCALES as readonly string[]).includes(lang)) return lang as SupportedLocale;
-  // Language-only match (e.g. "pt" → "pt-BR")
-  const prefix = lang.split("-")[0];
-  const found = SUPPORTED_LOCALES.find((l) => l.startsWith(prefix));
+  // Language-only match (e.g. "pt" → "pt-BR"). An empty navigator.language
+  // yields an empty prefix, which must not match anything.
+  const prefix = lang.split("-")[0].toLowerCase();
+  if (!prefix) return "en";
+  // Exact, case-insensitive comparison: "p" must not match "pt-BR".
+  const found = SUPPORTED_LOCALES.find((l) => l.split("-")[0].toLowerCase() === prefix);
   return found ?? "en";
 }
 
@@ -54,9 +57,11 @@ export function useCheckoutMessages(): (key: CheckoutMessageKey, vars?: Record<s
   }, []);
 
   return (key: CheckoutMessageKey, vars?: Record<string, string>) => {
-    const raw = (msgs ?? enMessages.checkout)[key] as string;
+    // Fall back to the English string per-key when the loaded locale is
+    // missing that specific key, not only when the whole locale hasn't loaded.
+    const raw = ((msgs?.[key] ?? enMessages.checkout[key]) as string);
     if (!vars) return raw;
-    return Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, v), raw);
+    return Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v), raw);
   };
 }
 

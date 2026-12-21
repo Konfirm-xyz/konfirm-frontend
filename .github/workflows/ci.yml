@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege: no job here needs write access. `branch-protection`
+# overrides this with its own job-level `permissions:` block.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest

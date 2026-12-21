@@ -137,7 +137,7 @@ export default function LinksPage() {
         <div className="empty">
           No payment links yet.
           <br />
-          <Link href="/new" className="btn-primary" style={{ marginTop: 16 }}>
+          <Link href="/new" className="primary" style={{ marginTop: 16 }}>
             Create a payment link
           </Link>
         </div>
@@ -159,14 +159,14 @@ export default function LinksPage() {
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <button type="button" className="btn-secondary" onClick={() => void handleCopy(link)}>
+                  <button type="button" className="secondary" style={{ width: "auto", marginTop: 0 }} onClick={() => void handleCopy(link)}>
                     {copiedId === link.id ? "Copied!" : "Copy link"}
                   </button>
                   {link.active && (
                     <button
                       type="button"
-                      className="btn-secondary"
-                      style={{ color: "var(--error)", borderColor: "var(--error)" }}
+                      className="secondary"
+                      style={{ width: "auto", marginTop: 0, color: "var(--error)", borderColor: "var(--error)" }}
                       onClick={() => void handleDeactivate(link)}
                       disabled={deactivatingId === link.id}
                     >

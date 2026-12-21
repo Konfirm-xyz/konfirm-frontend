@@ -391,7 +391,21 @@ button {
   justify-content: center;
 }
 
-button.primary {
+a.primary,
+a.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+button.primary,
+a.primary {
   background: var(--accent);
   color: var(--accent-ink);
   margin-bottom: 10px;
@@ -403,7 +417,8 @@ button.primary:disabled {
   cursor: not-allowed;
 }
 
-button.secondary {
+button.secondary,
+a.secondary {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text-hi);

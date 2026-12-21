@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
@@ -15,6 +15,12 @@ function ResetPasswordForm() {
   const [status, setStatus] = useState("");
   const [success, setSuccess] = useState(false);
   const [mismatch, setMismatch] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (redirectTimer.current) clearTimeout(redirectTimer.current);
+  }, []);
 
   function checkMismatch() {
     if (confirm && password !== confirm) {
@@ -40,11 +46,22 @@ function ResetPasswordForm() {
     setSubmitting(true);
     setStatus("");
     setSuccess(false);
+    setExpired(false);
     try {
-      await apiPost("/auth/reset-password", { token, password });
+      const result = await apiPost("/auth/reset-password", { token, password });
+      if (!result.ok) {
+        setExpired([400, 404, 410].includes(result.status));
+        setStatus(
+          [400, 404, 410].includes(result.status)
+            ? "This reset link is invalid or has expired."
+            : result.message || "Could not reset your password. Please try again.",
+        );
+        setSubmitting(false);
+        return;
+      }
       setSuccess(true);
       setStatus("Password updated — redirecting to log in…");
-      setTimeout(() => router.push("/login"), 1500);
+      redirectTimer.current = setTimeout(() => router.push("/login"), 1500);
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Could not reset your password. Please try again.");
       setSubmitting(false);
@@ -100,6 +117,12 @@ function ResetPasswordForm() {
         aria-live={status ? "assertive" : "polite"}
       >
         {status}
+        {expired && (
+          <>
+            {" "}
+            <Link href="/forgot-password">Request a new link</Link>.
+          </>
+        )}
       </div>
     </form>
   );

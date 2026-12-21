@@ -2,7 +2,7 @@
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, loadedOnlySearchHint } from "@/lib/api";
 
 interface WalletRow {
   address: string;
@@ -26,6 +26,7 @@ export default function AdminWalletsPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -47,11 +48,14 @@ export default function AdminWalletsPage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     const result = await apiFetch<WalletRow[]>(`/admin/wallets?limit=${PAGE_SIZE}&offset=${offset}`);
     if (result.ok && result.data) {
       setWallets((prev) => [...prev, ...result.data!]);
       setOffset((prev) => prev + result.data!.length);
       setHasMore(result.data.length === PAGE_SIZE);
+    } else {
+      setLoadMoreError(true);
     }
     setLoadingMore(false);
   }
@@ -85,7 +89,14 @@ export default function AdminWalletsPage() {
       ) : error ? (
         <div className="empty">Could not load wallets — try again.</div>
       ) : visible.length === 0 ? (
-        <div className="empty">{wallets.length === 0 ? "No addresses seen yet." : "No wallets match this search."}</div>
+        <div className="empty">
+          {wallets.length === 0
+            ? "No addresses seen yet."
+            : hasMore
+              ? "No matches in the loaded rows — load more or refine your search."
+              ? loadedOnlySearchHint(search, wallets.length)
+              : "No wallets match this search."}
+        </div>
       ) : (
         <div className="admin-section">
           <p className="hint">
@@ -116,9 +127,14 @@ export default function AdminWalletsPage() {
             </table>
           </div>
           {hasMore && (
-            <button className="btn" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 12 }}>
+            <button className="secondary" onClick={loadMore} disabled={loadingMore} style={{ marginTop: 12 }}>
               {loadingMore ? "Loading…" : "Load more"}
             </button>
+          )}
+          {loadMoreError && (
+            <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+              Could not load more — try again.
+            </p>
           )}
         </div>
       )}

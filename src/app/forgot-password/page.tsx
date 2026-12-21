@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { apiPost } from "@/lib/api";
 
@@ -10,68 +10,68 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await apiPost("/auth/forgot-password", { email });
-      setSent(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      const result = await apiPost("/auth/forgot-password", { email });
+      // Enumeration-safe: treat 404 the same as success.
+      if (result.ok || result.status === 404) {
+        setSent(true);
+      } else if (result.status === 429) {
+        setError("Too many requests — try again in a few minutes.");
+      } else {
+        setError("We couldn't send a reset link right now. Please try again.");
+      }
+    } catch {
+      setError("We couldn't send a reset link right now. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <h1 className="text-2xl font-semibold">Forgot password</h1>
-      <p className="mt-2 text-sm text-gray-600">
-        Enter your email and we&apos;ll send you a reset link.
-      </p>
-
-      {sent ? (
-        <div className="mt-6 rounded-md border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-          If an account exists for {email}, a reset link has been sent.
+    <div className="page-center">
+      <div className="card narrow">
+        <div className="brand" style={{ marginBottom: 24 }}>
+          <span className="mark">✓</span> Konfirm
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border px-3 py-2"
-            />
+        <h1>Forgot password</h1>
+        <p className="sub">Enter your email and we&apos;ll send you a reset link.</p>
+
+        {sent ? (
+          <div className="status" role="status">
+            If an account exists for {email}, a reset link has been sent.
           </div>
-
-          {error && (
-            <p className="text-sm text-red-600" role="alert">
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "form-status" : undefined}
+              />
+            </div>
+            <button type="submit" className="primary" disabled={submitting}>
+              {submitting ? "Sending…" : "Send reset link"}
+            </button>
+            <div id="form-status" className={`status${error ? " error" : ""}`} role="alert">
               {error}
-            </p>
-          )}
+            </div>
+          </form>
+        )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-black px-4 py-2 text-white disabled:opacity-50"
-          >
-            {submitting ? "Sending…" : "Send reset link"}
-          </button>
-        </form>
-      )}
-
-      <p className="mt-6 text-sm text-gray-600">
-        <Link href="/login" className="underline">
-          Back to login
-        </Link>
-      </p>
-    </main>
+        <div className="footer">
+          <Link href="/login">Back to log in</Link>
+        </div>
+      </div>
+    </div>
   );
 }

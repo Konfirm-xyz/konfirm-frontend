@@ -33,13 +33,16 @@ export default function AdminExchangeRatePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshingRate, setRefreshingRate] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [error, setError] = useState(false);
+  const [liveError, setLiveError] = useState(false);
+  const [conversionsError, setConversionsError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
 
-  async function loadConversions(offset: number): Promise<Conversion[]> {
+  // null = the request failed (distinct from an empty page).
+  async function loadConversions(offset: number): Promise<Conversion[] | null> {
     const result = await apiFetch<Conversion[]>(
       `/admin/exchange-rate/conversions?limit=${CONVERSIONS_PAGE_SIZE}&offset=${offset}`
     );
-    return result.ok && result.data ? result.data : [];
+    return result.ok && result.data ? result.data : null;
   }
 
   useEffect(() => {
@@ -49,12 +52,13 @@ export default function AdminExchangeRatePage() {
         loadConversions(0),
       ]);
       if (liveResult.ok && liveResult.data) setLive(liveResult.data);
-      setConversions(rows);
+      setLiveError(!liveResult.ok || !liveResult.data);
+      setConversionsError(rows === null);
+      setConversions(rows ?? []);
       // The backend hard-caps each page at CONVERSIONS_PAGE_SIZE rows. A
       // full page means there may be more rows beyond it; a short page
       // means we've reached the end.
-      setHasMore(rows.length === CONVERSIONS_PAGE_SIZE);
-      setError(!liveResult.ok);
+      setHasMore(rows !== null && rows.length === CONVERSIONS_PAGE_SIZE);
       setLoading(false);
     })();
   }, []);
@@ -64,6 +68,7 @@ export default function AdminExchangeRatePage() {
     try {
       const liveResult = await apiFetch<LiveRate>("/admin/exchange-rate/live");
       if (liveResult.ok && liveResult.data) setLive(liveResult.data);
+      setLiveError(!liveResult.ok || !liveResult.data);
     } finally {
       setRefreshingRate(false);
     }
@@ -71,8 +76,13 @@ export default function AdminExchangeRatePage() {
 
   async function handleLoadMore() {
     setLoadingMore(true);
+    setLoadMoreError(false);
     try {
       const rows = await loadConversions(conversions.length);
+      if (rows === null) {
+        setLoadMoreError(true);
+        return;
+      }
       setConversions((prev) => [...prev, ...rows]);
       setHasMore(rows.length === CONVERSIONS_PAGE_SIZE);
     } finally {
@@ -101,6 +111,11 @@ export default function AdminExchangeRatePage() {
                   {live?.rate ?? (live?.reachable === false ? "unreachable" : "—")}
                 </div>
                 {live?.reachable === false && <div className="stat-sub">Could not reach Horizon testnet just now</div>}
+                {liveError && (
+                  <div role="alert" className="stat-sub">
+                    Could not load exchange rate — try again.
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleRefreshRate}
@@ -115,8 +130,8 @@ export default function AdminExchangeRatePage() {
 
           <div className="admin-section">
             <h2 style={{ fontSize: 15, marginBottom: 12 }}>Applied conversions</h2>
-            {error ? (
-              <div className="empty">Could not load exchange rate — try again.</div>
+            {conversionsError ? (
+              <div className="empty">Could not load conversions — try again.</div>
             ) : conversions.length === 0 ? (
               <div className="empty">No non-USDC payments have been converted yet.</div>
             ) : (
@@ -149,6 +164,11 @@ export default function AdminExchangeRatePage() {
               <button type="button" onClick={handleLoadMore} disabled={loadingMore} style={{ marginTop: 12 }}>
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
+            )}
+            {loadMoreError && (
+              <p role="alert" className="hint" style={{ color: "var(--bad, #c0392b)" }}>
+                Could not load more conversions — try again.
+              </p>
             )}
           </div>
         </>
