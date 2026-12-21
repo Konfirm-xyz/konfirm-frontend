@@ -74,7 +74,12 @@
   /* Text */
   --text-hi: var(--color-well-ink);
   --text-lo: var(--color-well-muted);
-  --text-faint: color-mix(in oklab, var(--color-well-muted) 65%, var(--color-well) 35%);
+  /* 90/10 toward --color-well-muted: the old 65/35 mix computed to ~3.32:1
+     against --surface (--color-card), below WCAG AA's 4.5:1 for the 12.5-13px
+     normal-size text it's used on (.hint, .amount-caption, .merchant-label,
+     labels, ...). This weighting clears 4.5:1 while still reading fainter
+     than --text-lo (which is --color-well-muted itself). */
+  --text-faint: color-mix(in oklab, var(--color-well-muted) 90%, var(--color-well) 10%);
 
   /* Brand -- one periwinkle accent, re-tuned for a light surface
      (see --color-accent-on-light in tokens.css). */

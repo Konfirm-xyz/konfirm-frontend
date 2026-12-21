@@ -11,6 +11,13 @@ import { verifySettlementXdr, type OwedTotal } from "@/lib/fee-settlement-verify
 // merchant's own account to the fee account, and Konfirm only submits what the
 // merchant signed.
 
+const FREIGHTER_REQUIRED_MESSAGE = (
+  <>
+    Fee settlement requires the Freighter browser extension. Open this page in Chrome or Firefox on desktop with{" "}
+    <a href="https://freighter.app" target="_blank" rel="noopener noreferrer">Freighter installed</a>.
+  </>
+);
+
 const RESULT_TEXT: Record<string, string> = {
   op_underfunded: "Your balance is too low to cover the owed fees. Add funds, then try again.",
   tx_insufficient_balance: "Your balance is too low to cover the owed fees. Add funds, then try again.",
@@ -59,6 +66,10 @@ export default function FeeSettlement({ address }: { address: string }) {
     setBusy(true);
     setStatus(null);
     try {
+      if (freighterAvailable !== true) {
+        throw Object.assign(new Error(FREIGHTER_REQUIRED_MESSAGE), { handled: true });
+      }
+
       const created = await fetch(`${API_BASE}/fees/settlements`, { method: "POST" });
       const body = await created.json().catch(() => ({}));
       if (!created.ok) throw Object.assign(new Error(describeFailure(body)), { handled: true });
@@ -138,13 +149,12 @@ export default function FeeSettlement({ address }: { address: string }) {
       </div>
       {freighterAvailable === false ? (
         <div className="status error">
-          Fee settlement requires the Freighter browser extension. Open this page in Chrome or Firefox on desktop with{" "}
-          <a href="https://freighter.app" target="_blank" rel="noopener noreferrer">Freighter installed</a>.
+          {FREIGHTER_REQUIRED_MESSAGE}
         </div>
       ) : (
         <>
-          <button type="button" className="primary" disabled={busy} onClick={settle}>
-            Settle fees
+          <button type="button" className="primary" disabled={busy || freighterAvailable === null} onClick={settle}>
+            {freighterAvailable === null ? "Checking wallet…" : "Settle fees"}
           </button>
           {statusLine}
           {settledLine}
