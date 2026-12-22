@@ -52,7 +52,7 @@ export default function AdminFacilitatorPage() {
     }
   }
 
-  if (loading) return <div className="empty">Loading…</div>;
+  if (loading) return <LoadingSpinner />;
   if (!status)
     return (
       <div className="empty">

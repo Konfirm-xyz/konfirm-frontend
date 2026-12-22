@@ -4,7 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { useSessionFilter } from "@/lib/use-session-filter";
-import { formatAmount as formatCurrencyAmount, formatUtcTimestamp } from "@/lib/format";
+import { formatAmount as formatCurrencyAmount, formatUtcTimestamp, shortAddress } from "@/lib/format";
 
 type SettlementStatus = "settled" | "failed" | "held";
 
@@ -28,10 +28,6 @@ const FILTER_VALUES = ["", ...STATUS_OPTIONS] as const;
 function formatAmount(amount: string): string {
   const n = Number(amount) / 10_000_000;
   return Number.isFinite(n) ? formatCurrencyAmount(n, "USDC") : "(invalid amount)";
-}
-
-function shortAddress(address: string): string {
-  return address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
 }
 
 const PAGE_SIZE = 50;

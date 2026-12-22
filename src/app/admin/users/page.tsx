@@ -3,7 +3,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
 import { API_BASE, loadedOnlySearchHint } from "@/lib/api";
-import { formatAmount, formatUtcTimestamp } from "@/lib/format";
+import { formatAmount, formatUtcTimestamp, shortAddress } from "@/lib/format";
 
 interface UserRow {
   payer_address: string;
@@ -17,10 +17,6 @@ interface UserRow {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString();
-}
-
-function shortAddress(address: string): string {
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
 }
 
 const PAGE_SIZE = 50;

@@ -3,14 +3,11 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
 import { apiFetch, loadedOnlySearchHint } from "@/lib/api";
+import { shortAddress } from "@/lib/format";
 
 interface WalletRow {
   address: string;
   roles: string[];
-}
-
-function shortAddress(address: string): string {
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
 }
 
 const ROLE_LABELS: Record<string, string> = {

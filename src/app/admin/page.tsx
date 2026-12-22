@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { apiGet } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 
@@ -117,7 +118,7 @@ export default function AdminPage() {
     };
   }, [reloadKey]);
 
-  if (loading) return <div className="empty">Loading admin stats…</div>;
+  if (loading) return <LoadingSpinner />;
 
   if (error || !stats) {
     return (

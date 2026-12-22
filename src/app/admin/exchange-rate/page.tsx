@@ -3,7 +3,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { formatUtcTimestamp } from "@/lib/format";
+import { formatUtcTimestamp, shortAddress } from "@/lib/format";
 
 interface LiveRate {
   rate: string | null;
@@ -18,11 +18,6 @@ interface Conversion {
   fx_rate_to_usd: string;
   created_at: string;
 }
-
-function shortAddress(address: string): string {
-  return `${address.slice(0, 4)}…${address.slice(-4)}`;
-}
-
 
 const CONVERSIONS_PAGE_SIZE = 50;
 

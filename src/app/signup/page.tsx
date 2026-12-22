@@ -178,6 +178,7 @@ function SignupForm() {
               type="text"
               placeholder="G..."
               autoComplete="off"
+              spellCheck={false}
               required
               value={address}
               onChange={(e) => {

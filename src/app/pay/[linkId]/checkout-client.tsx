@@ -31,9 +31,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const t = useCheckoutMessages();
   const locale = useLocale();
 
-  // Keep <html lang> in sync with the active locale.
+  // Keep <html lang> in sync with the active locale, and put the root layout's
+  // hardcoded "en" back when this checkout unmounts.
   useEffect(() => {
     document.documentElement.lang = locale;
+    return () => {
+      document.documentElement.lang = "en";
+    };
   }, [locale]);
 
   // Only the error state is stored; the loading text is resolved at render
