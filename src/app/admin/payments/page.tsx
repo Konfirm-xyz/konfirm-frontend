@@ -209,6 +209,7 @@ export default function AdminPaymentsPage() {
       </div>
 
       <div className="admin-section">
+        {error && <div className="form-error" role="alert">{error}</div>}
         {loading ? (
           <LoadingSpinner stallThreshold={3000} />
         ) : loadError ? (
@@ -265,8 +266,6 @@ export default function AdminPaymentsPage() {
                       <span className={`badge badge-${p.status}`}>{p.status}</span>
                       {p.flag_reason && (
                         <div className="mono" style={{ fontSize: "0.75rem", color: "var(--text-mid)" }}>
-                          {FLAG_LABEL[p.flag_reason] ?? p.flag_reason}
-                        <div style={{ color: "var(--text-lo)", fontSize: 12, marginTop: 4 }}>
                           {HOLD_REASONS[p.flag_reason]?.adminLabel ?? p.flag_reason}
                         </div>
                       )}
@@ -274,7 +273,7 @@ export default function AdminPaymentsPage() {
                     <td className="mono">{formatDate(p.created_at)}</td>
                     <td>
                       <select
-                        aria-label={`Change status for payment ${p.id}`}
+                        aria-label={`Payment status for ${p.id}`}
                         value={p.status}
                         disabled={pendingId === p.id}
                         onChange={(e) => changeStatus(p, e.target.value as PaymentStatus)}
@@ -299,14 +298,6 @@ export default function AdminPaymentsPage() {
           <div style={{ marginTop: "1rem" }}>
             <button type="button" className="secondary" disabled={loadingMore} onClick={loadMore}>
               {loadingMore ? "Loading…" : "Load more"}
-            </button>
-          </div>
-        )}
-
-        {total !== null && payments.length < total && (
-          <div className="admin-load-more">
-            <button type="button" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? "Loading…" : `Load more (${payments.length} of ${total})`}
             </button>
           </div>
         )}

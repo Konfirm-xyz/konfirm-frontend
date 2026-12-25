@@ -141,9 +141,7 @@ export default function AdminPayLinksPage() {
         {!loading && links.length > 0 && (
           <div className="admin-pagination" style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 12 }}>
             <span className="sub" style={{ margin: 0 }}>
-              Showing {links.length}
-              {hasMore ? "+" : ""} {hasMore ? "of at least" : "of"} {links.length}
-              {hasMore ? " (more available)" : ""}
+              Showing {links.length}{hasMore ? " — there may be more rows" : ""}
             </span>
             {hasMore && (
               <button className="secondary" onClick={loadMore} disabled={loadingMore}>

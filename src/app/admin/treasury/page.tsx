@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { freighterApi } from "@stellar/freighter-api";
+import { reportError } from "@/lib/report-error";
 
 const API_BASE = "/api/backend";
 
@@ -64,19 +65,32 @@ export default function AdminTreasuryPage() {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    if (!window.confirm(`Propose a settlement of ${amountUsdc} USDC to ${merchantAddress}?`)) return;
+    const normalizedAmount = amountUsdc.trim();
+    const numericAmount = Number(normalizedAmount);
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalizedAmount) || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setError("Enter a valid amount greater than zero.");
+      return;
+    }
+    if (!window.confirm(`Propose a settlement of ${normalizedAmount} USDC to ${merchantAddress}?`)) return;
     setBusyAction("propose");
     try {
       const proposeRes = await fetch(`${API_BASE}/admin/treasury/settlements/propose`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ acting_as: actingAs, merchant_address: merchantAddress, amount_usdc: amountUsdc }),
+        body: JSON.stringify({ acting_as: actingAs, merchant_address: merchantAddress, amount_usdc: normalizedAmount }),
       });
       if (!proposeRes.ok) throw new Error(`propose ${proposeRes.status}`);
       const proposal = await proposeRes.json();
-      const signed = await freighterApi.signTransaction(proposal.unsigned_xdr, {
-        networkPassphrase: proposal.network_passphrase,
-      });
+      let signed: Awaited<ReturnType<typeof freighterApi.signTransaction>>;
+      try {
+        signed = await freighterApi.signTransaction(proposal.unsigned_xdr, {
+          networkPassphrase: proposal.network_passphrase,
+        });
+      } catch (err) {
+        reportError(err, { area: "admin-treasury", action: "propose" });
+        setError("Couldn't reach your wallet — make sure Freighter is installed and unlocked.");
+        return;
+      }
       const submitRes = await fetch(`${API_BASE}/admin/treasury/settlements/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -87,6 +101,7 @@ export default function AdminTreasuryPage() {
       setNotice(`Settlement #${submitted.onchain_settlement_id} proposed (tx ${submitted.tx_hash}).`);
       await load();
     } catch (err) {
+      reportError(err, { area: "admin-treasury", action: "propose" });
       setError(err instanceof Error ? err.message : "Failed to propose settlement");
     } finally {
       setBusyAction(null);
@@ -106,6 +121,7 @@ export default function AdminTreasuryPage() {
       if (!res.ok) throw new Error(`approve ${res.status}`);
       await load();
     } catch (err) {
+      reportError(err, { area: "admin-treasury", action: "approve" });
       setError(err instanceof Error ? err.message : "Failed to approve settlement");
     } finally {
       setBusyAction(null);
@@ -132,6 +148,7 @@ export default function AdminTreasuryPage() {
       if (!res.ok) throw new Error(`execute ${res.status}`);
       await load();
     } catch (err) {
+      reportError(err, { area: "admin-treasury", action: "execute" });
       setError(err instanceof Error ? err.message : "Failed to execute settlement");
     } finally {
       setBusyAction(null);
