@@ -292,6 +292,7 @@ export default function AdminPaymentsPage() {
           </div>
         )}
 
+        {error && <div className="form-error" role="alert">{error}</div>}
         {loadMoreError && <div className="form-error" role="alert">{loadMoreError}</div>}
 
         {!loading && !loadError && payments.length > 0 && (total !== null ? payments.length < total : payments.length % PAGE_SIZE === 0) && (
