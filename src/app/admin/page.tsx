@@ -103,7 +103,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // loading starts true and retry() re-arms it, so no synchronous setState here.
     apiGet<AdminStats>("/admin/stats").then((res) => {
       if (cancelled) return;
       if (!res.ok) {

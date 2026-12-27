@@ -57,7 +57,6 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const connectInFlight = useRef(false);
   const cancelledRef = useRef(false);
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
 
   const amountDisplay = linkData ? formatAmount(linkData.amount_usdc, linkData.currency, locale) : "";
   // The backend builds the fee leg in the same asset as the payment, so the
@@ -221,6 +220,161 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       if (result) {
         showSuccess(result);
       } else {
-        setStatusMsg("Your payment was sent but hasn't been confirmed on Stellar yet. This can take a few minutes on a busy network. You don't need to pay again: the merchant will see it as soon as it confirms, 
+        setStatusMsg(t("pendingConfirmation"), true);
+      }
+    } catch (err) {
+      console.error("[konfirm checkout]", err);
+      setStatusMsg(friendlyMessage(err), true);
+    } finally {
+      connectInFlight.current = false;
+      setConnecting(false);
+    }
+  }
 
-/* … truncated 310 chars — edit only what you need near the top … */
+  // Detect Freighter availability upfront so we can give the payer a clear
+  // message before they click, rather than a confusing post-click error.
+  useEffect(() => {
+    // isConnected() throws / returns an error object on browsers where the
+    // extension is categorically absent (Safari, Firefox without the add-on,
+    // etc.). Any failure path means Freighter is unavailable.
+    freighterApi.isConnected().then((res) => {
+      if (cancelledRef.current) return;
+      setFreighterAvailable(!res.error && res.isConnected !== false);
+    }).catch(() => {
+      setFreighterAvailable(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Persisted so a page refresh resumes polling the same session instead
+    // of reserving a new, unrelated one — losing track of a payment that
+    // may already be in flight (scanned, signed, or even submitted) against
+    // the old muxed_id.
+    const storageKey = `konfirm:muxed_id:${linkId}`;
+
+    async function init() {
+      const res = await fetch(`${API_BASE}/links/${linkId}/public`);
+      if (cancelled) return;
+      if (!res.ok) {
+        setLoadingIsError(true);
+        return;
+      }
+      const data: LinkData = await res.json();
+      setLinkData(data);
+      try {
+        const existing = sessionStorage.getItem(storageKey);
+        if (existing) {
+          sharedMuxedId.current = existing;
+        } else {
+          sharedMuxedId.current = await reserveSessionWithRetry();
+          sessionStorage.setItem(storageKey, sharedMuxedId.current);
+        }
+      } catch (err) {
+        reportError("checkout: could not reserve a payment session", err);
+        setStatusMsg(friendlyMessage(err), true);
+        setShowQr(false);
+        return;
+      }
+      // QR and mobile wallets pay the link amount. A platform fee on this
+      // link is owed by the merchant and settled from their dashboard
+      // (docs/design/qr-fee-collection.md, Option B), so it isn't added here.
+      await setupQrPayment(sharedMuxedId.current);
+      // Long, silent watch — up to 10 minutes — for the QR/mobile-wallet
+      // path, which has no "just submitted" moment to bound the wait
+      // against.
+      pollForConfirmation(linkId, sharedMuxedId.current, 300, 2000).then((result) => {
+        if (result) showSuccess(result);
+      });
+    }
+
+    cancelledRef.current = false;
+    init();
+    return () => {
+      cancelled = true;
+      cancelledRef.current = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkId]);
+
+  return (
+    <div className="page-center">
+      <div className="card">
+        <div className="brand" style={{ marginBottom: 24 }}>
+          <span className="mark">✓</span> Konfirm
+        </div>
+
+        {!linkData && !confirmed && <div>{t(loadingIsError ? "notFound" : "loading")}</div>}
+
+        {linkData && !confirmed && (
+          <div>
+            <div className="merchant-label">{t("payMerchantHeading", { merchant: linkData.merchant_name })}</div>
+            <div className="desc-label">{linkData.description || t("defaultDescription")}</div>
+            {feeAmount > 0 ? (
+              <>
+                <div className="amount-display">{totalDisplay}</div>
+                <div className="sub" style={{ marginTop: -8, marginBottom: 16 }}>
+                  {t("feeBreakdown", { amount: amountDisplay, fee: feeDisplay })}
+                </div>
+              </>
+            ) : (
+              <div className="amount-display">{amountDisplay}</div>
+            )}
+
+            {showQr && (
+              <>
+                <div className="qr-section">
+                  <div className="qr-label">{t("scanQr")}</div>
+                  {feeAmount > 0 && (
+                    <div className="sub" style={{ marginBottom: 8 }}>
+                      {t("feePaidByMerchant", { amount: amountDisplay })}
+                    </div>
+                  )}
+                  <a
+                    className="qr-box"
+                    href={qrUri}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("qrAriaLabel")}
+                    dangerouslySetInnerHTML={{ __html: qrSvg }}
+                  />
+                  <div className="qr-hint">{t("qrHint")}</div>
+                </div>
+                <div className="divider">{t("orDivider")}</div>
+              </>
+            )}
+
+            {freighterAvailable === false ? (
+              <div className="status error">
+                {t("freighterUnavailable")}
+              </div>
+            ) : (
+              <>
+                <button type="button" className="primary" disabled={connecting} onClick={handleConnect}>
+                  {t("connectFreighter")}
+                </button>
+                <div className={`status${statusIsError ? " error" : ""}`}>{status}</div>
+              </>
+            )}
+          </div>
+        )}
+
+        {confirmed && (
+          <div className="success-box">
+            <div className="tick">✓</div>
+            <div className="success-title">{t("successTitle")}</div>
+            <div className="success-detail">{t("successDetail")}</div>
+            <a
+              className="txlink"
+              href={explorerTxUrl(confirmed.tx_hash)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("viewOnExplorer")}
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

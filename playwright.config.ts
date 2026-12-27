@@ -9,11 +9,6 @@ import { defineConfig, devices } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "**/*.spec.ts",
- * Browser specs live under e2e/. Vitest runs the unit tests under src/.
- */
-export default defineConfig({
-  testDir: "./e2e",
   testMatch: "**/*.{e2e,spec}.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

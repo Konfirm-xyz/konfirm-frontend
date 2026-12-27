@@ -16,9 +16,11 @@ export function useSessionFilter<T extends string>(
 
   useEffect(() => {
     const stored = sessionStorage.getItem(key);
+    /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage is client-only; restore once after hydration */
     if (stored !== null && (allowed as readonly string[]).includes(stored))
       setValue(stored as T);
     setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [key, allowed]);
 
   useEffect(() => {

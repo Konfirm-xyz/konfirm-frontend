@@ -59,7 +59,7 @@ function SignupForm() {
     setStatus("");
   }
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const addressTrimmed = address.trim();
     const errors: SignupFieldErrors = {};

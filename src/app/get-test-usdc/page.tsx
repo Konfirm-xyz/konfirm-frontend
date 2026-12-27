@@ -149,7 +149,7 @@ export default function GetTestUsdcPage() {
     }
     const parsedAmount = parseAmount(amount);
     if (!parsedAmount.ok) {
-      setStatus2(parsedAmount.error);
+      setStatus2(parsedAmount.error ?? "Enter a valid amount.");
       sendInFlight.current = false;
       return;
     }
@@ -212,18 +212,8 @@ export default function GetTestUsdcPage() {
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
         </div>
- 
-
-/* … truncated 61 chars — edit only what you need near the top … */
         <h1>Get test USDC</h1>
         <p className="sub">For exercising checkout with a real wallet — not part of the merchant product.</p>
-
-        <div className="callout">
-          This uses <strong>Freighter</strong> to receive test USDC from Stellar&apos;s reference anchor, then sends it on to
-          wherever you actually need it (e.g. a mobile wallet). Freighter just needs to be installed and set to Testnet — it
-          doesn&apos;t need to be the wallet you&apos;re testing checkout with.
-        </div>
-
 
         <div className="callout">
           This uses <strong>Freighter</strong> to receive test USDC from Stellar&apos;s reference anchor, then sends it on to

@@ -13,10 +13,13 @@ import { verifySettlementXdr, type OwedTotal } from "@/lib/fee-settlement-verify
 
 const FREIGHTER_REQUIRED_MESSAGE = (
   <>
-    Fee settlement requires the Freighter browser extension. Open this page in Chrome or Firefox on desktop with{" "}
+    Freighter browser extension required. Open this page in Chrome or Firefox on desktop with{" "}
     <a href="https://freighter.app" target="_blank" rel="noopener noreferrer">Freighter installed</a>.
   </>
 );
+
+const FREIGHTER_REQUIRED_TEXT =
+  "Freighter browser extension required. Open this page in Chrome or Firefox on desktop with Freighter installed.";
 
 const RESULT_TEXT: Record<string, string> = {
   op_underfunded: "Your balance is too low to cover the owed fees. Add funds, then try again.",
@@ -67,7 +70,7 @@ export default function FeeSettlement({ address }: { address: string }) {
     setStatus(null);
     try {
       if (freighterAvailable !== true) {
-        throw Object.assign(new Error(FREIGHTER_REQUIRED_MESSAGE), { handled: true });
+        throw Object.assign(new Error(FREIGHTER_REQUIRED_TEXT), { handled: true });
       }
 
       const created = await fetch(`${API_BASE}/fees/settlements`, { method: "POST" });
@@ -153,8 +156,10 @@ export default function FeeSettlement({ address }: { address: string }) {
         </div>
       ) : (
         <>
-          <button type="button" className="primary" disabled={busy || freighterAvailable === null} onClick={settle}>
-            {freighterAvailable === null ? "Checking wallet…" : "Settle fees"}
+          {/* Clickable before the availability check resolves: settle() itself
+              refuses with the install prompt unless Freighter is confirmed. */}
+          <button type="button" className="primary" disabled={busy} onClick={settle}>
+            Settle fees
           </button>
           {statusLine}
           {settledLine}

@@ -8,7 +8,6 @@ import { BACKEND_URL } from "@/lib/backend-url";
 // credentialed browser requests same-origin; external resource servers
 // and facilitators fetching this manifest aren't browser sessions and
 // have no cookie to protect.
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4001";
 
 function unavailable() {
   // Keep the body JSON even when the backend is down or misbehaving; external callers parse this.

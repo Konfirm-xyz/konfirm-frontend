@@ -81,23 +81,19 @@ export default function NewPaymentPage() {
   const inFlight = useRef(false);
   const draftRestored = useRef(false);
 
-  // Restore any saved draft on mount so navigating away and back keeps the values.
+  // Restore any saved draft on mount (navigating away and back, or a
+  // session-expiry re-login). sessionStorage only exists in the browser, so
+  // this has to run after hydration rather than in a useState initializer.
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(DRAFT_KEY);
-      if (raw) {
-        const draft = JSON.parse(raw) as Partial<PaymentDraft>;
-        if (typeof draft.amount === "string") setAmount(draft.amount);
-        if (typeof draft.description === "string") setDescription(draft.description);
-        if (draft.currency === "XLM" || draft.currency === "USDC" || draft.currency === "EURC") {
-          setCurrency(draft.currency);
-        }
-      }
-    } catch {
-      // sessionStorage unavailable or malformed draft — ignore
-    } finally {
-      draftRestored.current = true;
+    const draft = readDraft();
+    if (draft) {
+      /* eslint-disable react-hooks/set-state-in-effect -- one-time client-only restore after hydration */
+      setAmount(draft.amount);
+      setCurrency(draft.currency);
+      setDescription(draft.description);
+      /* eslint-enable react-hooks/set-state-in-effect */
     }
+    draftRestored.current = true;
   }, []);
 
   // Persist the draft (debounced) as the user types, once the initial restore has run.
@@ -117,15 +113,6 @@ export default function NewPaymentPage() {
     }, DRAFT_SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [amount, currency, description]);
-
-  // Restore any in-progress draft saved before a session-expiry redirect.
-  useEffect(() => {
-    const draft = readDraft();
-    if (!draft) return;
-    setAmount(draft.amount);
-    setCurrency(draft.currency);
-    setDescription(draft.description);
-  }, []);
 
   async function createLink(amountNum: number) {
     if (inFlight.current) return;

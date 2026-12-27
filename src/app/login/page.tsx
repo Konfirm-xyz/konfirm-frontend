@@ -53,7 +53,7 @@ function LoginForm() {
     };
   }, [router, nextPath]);
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const errors: LoginFieldErrors = {};
     const emailInput = e.currentTarget.elements.namedItem("email");

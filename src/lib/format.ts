@@ -15,14 +15,6 @@ function isStellarAsset(code: string): code is Currency {
 }
 
 /**
- * App currencies that are not ISO 4217 codes. `Intl.NumberFormat`'s currency
- * style throws a RangeError for these, so they are formatted directly as a
- * decimal number with a manual code suffix instead of relying on the
- * try/catch fallback for expected control flow.
- */
-const NON_ISO_CURRENCIES = new Set([USDC_CODE, "XLM", "EURC"]);
-
-/**
  * Format a monetary amount for display.
  *
  * - Stellar assets (XLM, USDC, EURC) are not ISO 4217 currencies. They are
@@ -51,7 +43,6 @@ export function formatAmount(
 
   const code = (currency || "").trim().toUpperCase();
 
-  if (NON_ISO_CURRENCIES.has(code)) {
   if (isStellarAsset(code)) {
     const decimals = CURRENCY_DECIMALS[code];
     const formatted = new Intl.NumberFormat(locale, {

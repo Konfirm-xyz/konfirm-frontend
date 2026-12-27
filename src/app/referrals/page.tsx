@@ -17,10 +17,12 @@ interface Referral {
 interface Promo {
   active: boolean;
   feeBps: number | null;
+  expiresAt?: string | null;
+  volumeCapUsdc?: string | null;
+  volumeSoFarUsdc?: string | null;
 }
 
 interface ReferralsResponse {
-  code: string;
   promo?: Promo | null;
   code: string | null;
   referrals: Referral[];
@@ -40,11 +42,6 @@ function promoLabel(promo: Pick<Promo, 'feeBps'>): string {
   return `${(promo.feeBps / 100).toFixed(2)}% fees`;
 }
 
-function PromoBanner({ promo }: { promo: Promo }) {
-  if (!promo.active) return null;
-  return (
-    <div className="callout" role="status">
-      {promoLabel(promo)}
 function daysLeft(iso: string): number | null {
   const ms = new Date(iso).getTime();
   if (Number.isNaN(ms)) return null;
@@ -171,10 +168,6 @@ export default function ReferralsPage() {
         <>
           {data.promo && <PromoBanner promo={data.promo} />}
 
-          <div className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
-            <div className="desc">
-              <div className="from">Your referral code</div>
-              <div className="amount mono" style={{ fontSize: 20, wordBreak: "break-all" }}>{data.code}</div>
           {data.code ? (
             <div className="payment" style={{ flexDirection: "column", alignItems: "stretch" }}>
               <div className="desc">
@@ -182,15 +175,11 @@ export default function ReferralsPage() {
                 <div className="amount mono" style={{ fontSize: 20, wordBreak: "break-all" }}>{data.code}</div>
               </div>
               <div style={{ marginTop: 12 }}>
-                <button type="button" className="btn-secondary" onClick={() => void handleCopy()}>
+                <button type="button" className="secondary" onClick={() => void handleCopy()}>
                   {copied ? 'Copied!' : 'Copy code'}
                 </button>
               </div>
             </div>
-            <div style={{ marginTop: 12 }}>
-              <button type="button" className="secondary" onClick={() => void handleCopy()}>
-                {copied ? 'Copied!' : 'Copy code'}
-              </button>
           ) : (
             <div className="empty">
               Your referral code isn&apos;t available yet. Contact support@konfirm.xyz and we&apos;ll set it up for you.

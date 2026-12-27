@@ -117,7 +117,6 @@ export default function AdminUsersPage() {
           {users.length === 0
             ? "No payer activity yet."
             : hasMore
-              ? "No matches in the loaded rows — load more or refine your search."
               ? loadedOnlySearchHint(search, users.length)
               : "No users match this search."}
         </div>

@@ -21,10 +21,6 @@ export async function generateMetadata({
     const res = await fetch(
       `${BACKEND_URL}/links/${encodeURIComponent(linkId)}/public`,
       { next: { revalidate: 60 } },
-      `${API_BASE}/links/${encodeURIComponent(linkId)}/public`,
-      {
-        next: { revalidate: 60 },
-      },
     );
     if (!res.ok) {
       return {

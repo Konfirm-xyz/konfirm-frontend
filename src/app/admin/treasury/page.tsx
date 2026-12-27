@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { freighterApi } from "@stellar/freighter-api";
+import freighterApi from "@stellar/freighter-api";
 import { reportError } from "@/lib/report-error";
 
 const API_BASE = "/api/backend";
@@ -58,6 +58,7 @@ export default function AdminTreasuryPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load() only sets state after awaiting the fetches
     void load();
   }, [load]);
 

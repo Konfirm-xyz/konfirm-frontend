@@ -149,6 +149,9 @@ describe("extractTotal", () => {
 
 describe("loadedOnlySearchHint", () => {
   it("returns a hint when only loaded rows are searchable", () => {
-    expect(loadedOnlySearchHint()).toMatch(/loaded/i);
+    expect(loadedOnlySearchHint("  acme ", 25)).toBe(
+      'No match for "acme" in the 25 loaded rows. More rows exist on the server — load more to search them.',
+    );
+    expect(loadedOnlySearchHint("x", 1)).toContain("1 loaded row.");
   });
 });

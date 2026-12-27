@@ -14,7 +14,9 @@ import { useRouter } from "next/navigation";
 export function useBeforeUnload(inFlight: React.MutableRefObject<boolean>) {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+  useEffect(() => {
+    routerRef.current = router;
+  });
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {

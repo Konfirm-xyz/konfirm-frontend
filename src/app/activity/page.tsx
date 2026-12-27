@@ -365,7 +365,9 @@ function ActivityContent() {
 
       {pending && <div className="empty">A payment is pending confirmation…</div>}
 
-      {hasAddress && <FeeSettlement />}
+      {hasAddress && merchant?.stellar_base_address && (
+        <FeeSettlement address={merchant.stellar_base_address} />
+      )}
     </div>
   );
 }
@@ -377,6 +379,3 @@ export default function ActivityPage() {
     </Suspense>
   );
 }
-      if (dateCutoff !== null && new Date
-
-/* … truncated 71 chars — edit only what you need near the top … */
