@@ -62,8 +62,6 @@ describe("useRequireAuth", () => {
       vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }),
     );
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/login?reason=session_expired"));
-    expect(result.current.resolved).toBe(false);
     const { result } = renderHook(() =>
       useRequireAuth({ meEndpoint: "/auth/me", loginPath: "/login" }),
     );

@@ -44,7 +44,14 @@ export function useRequireAuth<T = unknown>({
   const [error, setError] = useState<AuthFailureKind | null>(null);
   const [attempt, setAttempt] = useState(0);
   const selectRef = useRef(select);
-  selectRef.current = select;
+  // Held in a ref so an unstable router identity can never re-run the session
+  // check in a loop (each check sets state → re-render → new deps → re-check).
+  const routerRef = useRef(router);
+  // Declared before the check effect so it always sees the latest values.
+  useEffect(() => {
+    selectRef.current = select;
+    routerRef.current = router;
+  });
 
   useEffect(() => {
     if (skip) return;
@@ -57,7 +64,7 @@ export function useRequireAuth<T = unknown>({
         });
         if (cancelled) return;
         if (res.status === 401) {
-          router.push(`${loginPath}?reason=session_expired`);
+          routerRef.current.push(`${loginPath}?reason=session_expired`);
           return;
         }
         if (!res.ok) {
@@ -84,7 +91,7 @@ export function useRequireAuth<T = unknown>({
     return () => {
       cancelled = true;
     };
-  }, [meEndpoint, loginPath, skip, attempt, router]);
+  }, [meEndpoint, loginPath, skip, attempt]);
 
   // bfcache: when the page is restored from the back/forward cache, re-check
   // the session so a logged-out user can't see stale protected content.
@@ -102,7 +109,7 @@ export function useRequireAuth<T = unknown>({
   useEffect(() => {
     if (skip) return;
     function handleLogout() {
-      router.push(`${loginPath}?reason=session_expired`);
+      routerRef.current.push(`${loginPath}?reason=session_expired`);
     }
     function handleStorage(event: StorageEvent) {
       if (event.key === LOGOUT_EVENT) handleLogout();
@@ -113,7 +120,7 @@ export function useRequireAuth<T = unknown>({
       window.removeEventListener(LOGOUT_EVENT, handleLogout);
       window.removeEventListener("storage", handleStorage);
     };
-  }, [loginPath, skip, router]);
+  }, [loginPath, skip]);
 
   return {
     resolved,
