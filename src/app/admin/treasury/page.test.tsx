@@ -44,7 +44,7 @@ describe("AdminTreasuryPage propose flow", () => {
       if (url.endsWith("/admin/treasury/settlements")) return Promise.resolve(jsonResponse([]));
       if (url.endsWith("/admin/treasury/settlements/propose")) {
         return Promise.resolve(
-          jsonResponse({ build_token: "tok", unsigned_xdr: "unsigned", network_passphrase: "Test SDF Network" }),
+          jsonResponse({ build_token: "tok", unsigned_xdr: "unsigned", network_passphrase: "Test SDF Network ; September 2015" }),
         );
       }
       if (url.endsWith("/admin/treasury/settlements/submit")) {
@@ -69,6 +69,42 @@ describe("AdminTreasuryPage propose flow", () => {
     const calledUrls = fetchMock.mock.calls.map((call) => call[0]);
     expect(calledUrls).toContain("/api/backend/admin/treasury/settlements/propose");
     expect(calledUrls).toContain("/api/backend/admin/treasury/settlements/submit");
+  });
+
+  it.each([
+    ["a different network", { network_passphrase: "Public Global Stellar Network ; September 2015" }, null, /different Stellar network/],
+    ["a wallet error", {}, { error: "User declined" }, /didn't sign/],
+  ])("does not submit when the proposal has %s", async (_label, overrides, walletResult, message) => {
+    const user = userEvent.setup();
+    const { default: freighterApi } = await import("@stellar/freighter-api");
+    if (walletResult) vi.mocked(freighterApi.signTransaction).mockResolvedValueOnce(walletResult as never);
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/admin/treasury/status")) return Promise.resolve(jsonResponse(STATUS));
+      if (url.endsWith("/admin/treasury/settlements")) return Promise.resolve(jsonResponse([]));
+      if (url.endsWith("/admin/treasury/settlements/propose")) {
+        return Promise.resolve(
+          jsonResponse({
+            build_token: "tok",
+            unsigned_xdr: "unsigned",
+            network_passphrase: "Test SDF Network ; September 2015",
+            ...overrides,
+          }),
+        );
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<AdminTreasuryPage />);
+    await waitFor(() => expect(screen.getByText(/Propose settlement/i)).toBeInTheDocument());
+    await user.type(screen.getByLabelText(/Acting as/i), "GSIGNER1");
+    await user.type(screen.getByLabelText(/Merchant address/i), "GMERCHANT");
+    await user.type(screen.getByLabelText(/Amount \(USDC\)/i), "10");
+    await user.click(screen.getByRole("button", { name: /^Propose$/i }));
+
+    await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
+    const calledUrls = fetchMock.mock.calls.map((call) => call[0]);
+    expect(calledUrls).not.toContain("/api/backend/admin/treasury/settlements/submit");
   });
 
   it("gates Approve and Execute buttons based on settlement status and approvals", async () => {

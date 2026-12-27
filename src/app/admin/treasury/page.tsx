@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import freighterApi from "@stellar/freighter-api";
 import { reportError } from "@/lib/report-error";
+import { NETWORK_PASSPHRASE } from "@/lib/network";
 
 const API_BASE = "/api/backend";
 
@@ -84,12 +85,21 @@ export default function AdminTreasuryPage() {
       const proposal = await proposeRes.json();
       let signed: Awaited<ReturnType<typeof freighterApi.signTransaction>>;
       try {
+        if (proposal.network_passphrase !== NETWORK_PASSPHRASE) {
+          setError("The proposal is for a different Stellar network. Nothing was signed.");
+          return;
+        }
         signed = await freighterApi.signTransaction(proposal.unsigned_xdr, {
-          networkPassphrase: proposal.network_passphrase,
+          networkPassphrase: NETWORK_PASSPHRASE,
+          address: actingAs,
         });
       } catch (err) {
         reportError(err, { area: "admin-treasury", action: "propose" });
         setError("Couldn't reach your wallet — make sure Freighter is installed and unlocked.");
+        return;
+      }
+      if (signed.error || !signed.signedTxXdr) {
+        setError("The wallet didn't sign the proposal. Nothing was submitted.");
         return;
       }
       const submitRes = await fetch(`${API_BASE}/admin/treasury/settlements/submit`, {
