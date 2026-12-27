@@ -2140,3 +2140,15 @@ a.txlink {
     font-size: 13px;
   }
 }
+
+/* Stacked full-width actions (verify-email, link-ready). */
+.actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 16px;
+}
+.actions-stack > a,
+.actions-stack > button {
+  width: 100%;
+}

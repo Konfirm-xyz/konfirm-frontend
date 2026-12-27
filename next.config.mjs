@@ -124,6 +124,7 @@ const noindexRoutes = [
   "/new",
   "/referrals",
   "/links",
+  "/verify-email",
 ];
 
 /** @type {import('next').NextConfig} */
