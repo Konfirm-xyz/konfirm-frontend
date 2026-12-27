@@ -15,3 +15,13 @@ export function resolveNetwork(raw: string | undefined): StellarNetwork {
 export const STELLAR_NETWORK: StellarNetwork = resolveNetwork(process.env.NEXT_PUBLIC_STELLAR_NETWORK);
 
 export const NETWORK_PASSPHRASE = STELLAR_NETWORK === "public" ? PUBLIC_PASSPHRASE : TESTNET_PASSPHRASE;
+
+/**
+ * Platform fee account (G…), pinned at build time via NEXT_PUBLIC_FEE_ACCOUNT.
+ * Read per call (Next inlines the value at build) so tests can stub it.
+ * Empty string = not configured; fee settlement then refuses to sign.
+ */
+export function platformFeeAccount(): string {
+  const v = process.env.NEXT_PUBLIC_FEE_ACCOUNT?.trim() ?? "";
+  return /^G[A-Z2-7]{55}$/.test(v) ? v : "";
+}

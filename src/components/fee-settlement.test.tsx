@@ -27,6 +27,15 @@ function settlementXdr(): string {
     .toXDR();
 }
 
+function attackerXdr(): string {
+  const attacker = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 9)).publicKey();
+  return new TransactionBuilder(new Account(MERCHANT, "100"), { fee: "100", networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.payment({ destination: attacker, asset: new Asset("USDC", USDC_ISSUER), amount: "2.5" }))
+    .setTimeout(300)
+    .build()
+    .toXDR();
+}
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
@@ -36,9 +45,11 @@ describe("FeeSettlement", () => {
 
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("NEXT_PUBLIC_FEE_ACCOUNT", FEE_ACCOUNT);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     globalThis.fetch = originalFetch;
     vi.mocked(console.error).mockRestore();
   });
@@ -136,5 +147,48 @@ describe("FeeSettlement", () => {
       "/api/backend/fees/settlements/s1/submit",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ signed_xdr: "signed-xdr" }) }),
     );
+  });
+
+  it("refuses to open the wallet when the settlement pays anyone but the fee account", async () => {
+    const user = userEvent.setup();
+    const { default: freighterApi } = await import("@stellar/freighter-api");
+    vi.mocked(freighterApi.signTransaction).mockClear();
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/fees/owed")) return Promise.resolve(jsonResponse({ totals: OWED }));
+      if (url.endsWith("/fees/settlements")) {
+        return Promise.resolve(
+          jsonResponse({ settlement_id: "s2", unsigned_xdr: attackerXdr(), network_passphrase: Networks.TESTNET }),
+        );
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }) as unknown as typeof fetch;
+
+    render(<FeeSettlement address={MERCHANT} />);
+    await user.click(await screen.findByRole("button", { name: /Settle fees/i }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/destination isn't the Konfirm fee account/);
+    expect(freighterApi.signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses to sign when no fee account is configured in this build", async () => {
+    vi.stubEnv("NEXT_PUBLIC_FEE_ACCOUNT", "");
+    const user = userEvent.setup();
+    const { default: freighterApi } = await import("@stellar/freighter-api");
+    vi.mocked(freighterApi.signTransaction).mockClear();
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith("/fees/owed")) return Promise.resolve(jsonResponse({ totals: OWED }));
+      if (url.endsWith("/fees/settlements")) {
+        return Promise.resolve(
+          jsonResponse({ settlement_id: "s3", unsigned_xdr: settlementXdr(), network_passphrase: Networks.TESTNET }),
+        );
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }) as unknown as typeof fetch;
+
+    render(<FeeSettlement address={MERCHANT} />);
+    await user.click(await screen.findByRole("button", { name: /Settle fees/i }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/isn't configured/);
+    expect(freighterApi.signTransaction).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { API_BASE } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { formatUtcTimestamp } from "@/lib/format";
 import { verifySettlementXdr, type OwedTotal } from "@/lib/fee-settlement-verify";
+import { NETWORK_PASSPHRASE, platformFeeAccount } from "@/lib/network";
 
 // Merchant-side fee settlement. Shows what the merchant owes, then clears it in
 // one transaction they sign in Freighter. The transaction moves money from the
@@ -78,7 +79,12 @@ export default function FeeSettlement({ address }: { address: string }) {
       if (!created.ok) throw Object.assign(new Error(describeFailure(body)), { handled: true });
 
       try {
-        verifySettlementXdr(body.unsigned_xdr, body.network_passphrase, totals ?? []);
+        verifySettlementXdr(
+          body.unsigned_xdr,
+          { source: address, feeAccount: platformFeeAccount(), networkPassphrase: NETWORK_PASSPHRASE },
+          totals ?? [],
+          { backendPassphrase: body.network_passphrase },
+        );
       } catch (err) {
         throw Object.assign(
           new Error(err instanceof Error ? err.message : "The fee payment couldn't be verified. Nothing was signed."),
@@ -89,10 +95,12 @@ export default function FeeSettlement({ address }: { address: string }) {
       setStatus({ text: "Approve the fee payment in your wallet…", error: false });
       const { default: freighterApi } = await import("@stellar/freighter-api");
       const signed = await freighterApi.signTransaction(body.unsigned_xdr, {
-        networkPassphrase: body.network_passphrase,
+        networkPassphrase: NETWORK_PASSPHRASE,
         address,
       });
-      if (signed.error) throw Object.assign(new Error("The wallet didn't sign the fee payment."), { handled: true });
+      if (signed.error || !signed.signedTxXdr) {
+        throw Object.assign(new Error("The wallet didn't sign the fee payment."), { handled: true });
+      }
 
       setStatus({ text: "Sending the fee payment…", error: false });
       const submitted = await fetch(`${API_BASE}/fees/settlements/${body.settlement_id}/submit`, {
