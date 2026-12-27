@@ -28,6 +28,7 @@ function friendlyMessage(err: unknown): string {
 export default function GetTestUsdcPage() {
   const [view, setView] = useState<View>("step1");
   const [progressStage, setProgressStage] = useState("Working on it…");
+  const [depositUrl, setDepositUrl] = useState("");
   const [status1, setStatus1] = useState("");
   const [status2, setStatus2] = useState("");
   const [connecting, setConnecting] = useState(false);
@@ -103,10 +104,11 @@ export default function GetTestUsdcPage() {
       const startBody = await startRes.json();
       if (!startRes.ok) throw new Error(startBody.message || "could not start a deposit");
 
-      const popup = window.open(startBody.url, "konfirm-deposit", "width=460,height=700,noopener,noreferrer");
-      if (!popup) {
-        throw new Error("popup blocked");
-      }
+      // With noopener, window.open returns null by spec even when the popup
+      // opened, so its return value can't detect blocking. Always offer the
+      // form as a plain link as well.
+      setDepositUrl(startBody.url);
+      window.open(startBody.url, "konfirm-deposit", "width=460,height=700,noopener,noreferrer");
 
       for (let i = 0; i < 150; i++) {
         if (cancelled.current) return;
@@ -240,6 +242,11 @@ export default function GetTestUsdcPage() {
           <div className="progress">
             <div className="spin" />
             <div className="stage">{progressStage}</div>
+            {depositUrl && (
+              <a href={depositUrl} target="_blank" rel="noopener noreferrer">
+                Open the deposit form
+              </a>
+            )}
           </div>
         )}
 
