@@ -25,12 +25,12 @@ describe("stellar-explorer", () => {
     );
   });
 
-  it("defaults to the public network", () => {
+  it("defaults to the build's pinned network (testnet unless NEXT_PUBLIC_STELLAR_NETWORK=public)", () => {
     expect(explorerContractUrl("CABC123")).toBe(
-      "https://stellar.expert/explorer/public/contract/CABC123",
+      "https://stellar.expert/explorer/testnet/contract/CABC123",
     );
     expect(explorerAccountUrl("GABC123", null)).toBe(
-      "https://stellar.expert/explorer/public/account/GABC123",
+      "https://stellar.expert/explorer/testnet/account/GABC123",
     );
   });
 

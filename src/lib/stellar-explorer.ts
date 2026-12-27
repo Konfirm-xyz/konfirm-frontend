@@ -1,4 +1,8 @@
-const DEFAULT_NETWORK = "testnet";
+import { STELLAR_NETWORK } from "./network";
+
+// Defaults to the network this build is pinned to, so a testnet receipt never
+// links to the public-network explorer (where the tx would 404).
+const DEFAULT_NETWORK = STELLAR_NETWORK;
 
 export type ExplorerKind = "contract" | "account" | "tx";
 
