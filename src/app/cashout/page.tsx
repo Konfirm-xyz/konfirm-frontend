@@ -153,7 +153,7 @@ export default function CashoutPage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ xdr: signed.signedTxXdr }),
+        body: JSON.stringify({ transaction: signed.signedTxXdr }),
       });
       if (cancelled.current) return;
       const submitResult = await submitRes.json();

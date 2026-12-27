@@ -179,7 +179,7 @@ export default function GetTestUsdcPage() {
       const submitRes = await fetch(`${API_BASE}/deposits/submit-tx`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ xdr: signed.signedTxXdr }),
+        body: JSON.stringify({ transaction: signed.signedTxXdr }),
       });
       const submitResult = await submitRes.json();
       if (!submitRes.ok) {
