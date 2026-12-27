@@ -6,6 +6,7 @@ import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 import { API_BASE, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 type LoginField = "email" | "password";
 type LoginFieldErrors = Partial<Record<LoginField, string>>;
@@ -29,7 +30,10 @@ function LoginForm() {
   // Preserve the return path so a bounced user lands back where they were
   // (e.g. /new with a restored draft) instead of the default /activity.
   const rawNext = searchParams.get("next");
-  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/activity";
+  const nextPath = safeNextPath(
+    rawNext,
+    typeof window !== "undefined" ? window.location.origin : "http://localhost",
+  );
 
   // Already-authenticated visitors shouldn't see the login form — bounce
   // them straight to the app instead. Shown only after the check completes
