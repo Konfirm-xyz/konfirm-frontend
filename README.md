@@ -80,6 +80,45 @@ Every admin page is guarded by the shared `admin/layout.tsx` — the first neste
 - No CSS framework — a single hand-written token stylesheet (`src/app/globals.css`), consolidated from what used to be a per-page inline `<style>` block
 - Real npm dependencies for everything that used to be loaded some other way: `@stellar/freighter-api` (was an `esm.sh` CDN import) and `qrcode-generator` (was a vendored static file) — same upstream libraries, now installed like any other dependency instead of trusted to a CDN or hand-copied into the repo
 
-This is a rewrite of what was originally a plain-HTML `public/` directory served directly by `konfirm-backend`. That version
+This is a rewrite of what was originally a plain-HTML `public/` directory served directly by `konfirm-backend`. That version is gone — this app is now the only place the frontend lives.
 
-/* … truncated 1060 chars — edit only what you need near the top … */
+## Backend-for-frontend (BFF) proxy
+
+The browser never talks to the NestJS API directly. `next.config.mjs` rewrites everything under `/api/backend/*` to the real backend (`BACKEND_URL`, default `http://localhost:4001`), server-to-server, forwarding the full request — including the session cookie — and relaying the full response, including any `Set-Cookie`, untouched.
+
+This keeps auth same-origin from the browser's point of view: no CORS, no `SameSite=None`, no HTTPS-in-dev requirement. `src/lib/api.ts` exports `API_BASE = "/api/backend"`, which every page's `fetch` calls use.
+
+## Running it locally
+
+```bash
+npm ci
+BACKEND_URL=http://localhost:4001 npm run dev
+```
+
+Requires [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) running separately. Paying a link needs a Stellar wallet: on a phone, any SEP-7 wallet (the checkout's "Pay with wallet" button / QR); on desktop, the QR or [Freighter](https://www.freighter.app/) set to Testnet.
+
+| Variable | Required | Notes |
+|---|---|---|
+| `BACKEND_URL` | No | Defaults to `http://localhost:4001`. Server-side only (rewrite + metadata fetches) |
+| `NEXT_PUBLIC_BASE_URL` | No | Metadata / Open Graph base URL. Resolution order: this → `VERCEL_URL` → `http://localhost:3000` (non-production) → `https://konfirm.xyz` |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | No | `testnet` (default) or `public`. Pins the network passphrase signing flows accept and the explorer links |
+| `NEXT_PUBLIC_FEE_ACCOUNT` | For fee settlement | Platform fee account (G…). Fee-settlement transactions paying anywhere else are refused before signing |
+| `NEXT_PUBLIC_ERROR_REPORT_ENDPOINT` | No | Where client crash reports are POSTed. Unset = reporting is a no-op |
+
+## Tests
+
+- `npm test` — vitest unit/component tests.
+- `npm run test:e2e` — Playwright, desktop Chrome plus iPhone 13 and Pixel 7 profiles. The mobile flow spec mocks the backend with route interception, so it needs no running backend.
+
+## Deployment
+
+[Vercel](https://vercel.com). Set `BACKEND_URL` to the deployed backend's public URL — without it every `/api/backend/*` call fails in production. See `.env.example`.
+
+## Known limitations
+
+- **Testnet only.**
+- Freighter's signature prompt and the anchor's interactive popup are real third-party UI that the e2e suite does not drive; those stay manually tested.
+
+## License
+
+[MIT](LICENSE)
