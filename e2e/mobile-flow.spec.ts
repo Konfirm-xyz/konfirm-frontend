@@ -139,7 +139,7 @@ test.describe("phone launch flow", () => {
     await expect(email).toHaveAttribute("type", "email");
     await expect(email).toHaveAttribute("autocomplete", "email");
     await email.fill(MERCHANT.email);
-    await page.getByLabel("Password").fill("correct horse battery");
+    await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
     await page.getByLabel("Your Stellar payout address").fill(DEST);
     await expectNoHorizontalScroll(page);
     await expectTapTarget(page, page.getByRole("button", { name: "Create account" }));
@@ -155,7 +155,7 @@ test.describe("phone launch flow", () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fnew/);
     await expect(page.getByLabel("Email")).toHaveAttribute("autocomplete", "username");
     await page.getByLabel("Email").fill(MERCHANT.email);
-    await page.getByLabel("Password").fill("correct horse battery");
+    await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
     await expectNoHorizontalScroll(page);
     await page.getByRole("button", { name: "Log in" }).click();
     await expect(page).toHaveURL(/\/new$/);
