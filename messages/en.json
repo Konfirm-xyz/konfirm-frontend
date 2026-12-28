@@ -20,6 +20,24 @@
     "payMerchantHeading": "Pay {merchant}",
     "defaultDescription": "Payment",
     "feeBreakdown": "{amount} + {fee} fee",
-    "qrAriaLabel": "Open this payment request in your Stellar wallet"
+    "qrAriaLabel": "Open this payment request in your Stellar wallet",
+    "payWithWallet": "Pay with wallet",
+    "payWithWalletHint": "Opens your Stellar wallet app with this payment filled in.",
+    "walletNotOpened": "Nothing opened? You need a Stellar wallet app that supports payment links (SEP-7). Scan the QR code from another device, or copy the details below into your wallet.",
+    "showQr": "Show QR code",
+    "hideQr": "Hide QR code",
+    "copyAddress": "Copy address",
+    "copyMemo": "Copy memo",
+    "copied": "Copied",
+    "manualAddress": "Send to",
+    "manualMemo": "Memo (required)",
+    "manualAmount": "Amount",
+    "feeDesktopOnly": "This link includes a platform fee, so it can't be paid from a phone wallet link or QR code yet. Open this page on a desktop browser with the Freighter extension to pay.",
+    "copyPageLink": "Copy page link",
+    "waitingForPayment": "Waiting for your payment to land… Keep this page open — it updates by itself.",
+    "stillWaiting": "We haven't seen your payment yet. If you sent it, it can take a few minutes. You don't need to pay again.",
+    "checkAgain": "Check again",
+    "linkClosed": "This payment link is no longer accepting payments. Ask the merchant for a new link.",
+    "payUriError": "We couldn't prepare the wallet payment. Refresh the page to try again."
   }
 }

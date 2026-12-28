@@ -5,12 +5,28 @@ import freighterApi from "@stellar/freighter-api";
 import qrcode from "qrcode-generator";
 import { API_BASE } from "@/lib/api";
 import { useCheckoutMessages, useLocale } from "@/lib/i18n";
-import { friendlyMessage, randomMuxedId } from "@/lib/checkout";
+import {
+  addDecimals,
+  classifyPayUriFailure,
+  friendlyMessage,
+  linkClosed,
+  parsePayUri,
+  randomMuxedId,
+  type PayRequest,
+  type PayUriFailure,
+} from "@/lib/checkout";
 import { explorerTxUrl } from "@/lib/stellar-explorer";
 import { reportError } from "@/lib/report-error";
 import { formatAmount } from "@/lib/format";
 
 const HORIZON_URL = "https://horizon-testnet.stellar.org";
+
+// How long after tapping "Pay with wallet" we wait for the page to be hidden
+// (the wallet app took over) before suggesting that no wallet handled the link.
+const WALLET_OPEN_GRACE_MS = 2500;
+// Ambient watch for the wallet/QR path: 300 × 2s = 10 minutes.
+const AMBIENT_POLL_ATTEMPTS = 300;
+const POLL_INTERVAL_MS = 2000;
 
 interface LinkData {
   merchant_name: string;
@@ -19,11 +35,21 @@ interface LinkData {
   fee_usdc: string | null;
   currency: string;
   stellar_base_address: string;
+  active?: boolean | null;
+  expires_at?: string | null;
 }
 
 interface ConfirmedPayment {
   tx_hash: string;
   muxed_id: string;
+}
+
+type Phase = "loading" | "notFound" | "closed" | "ready" | "confirmed";
+type WatchState = "idle" | "waiting" | "stale";
+
+function isTouchDevice(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(pointer: coarse)").matches;
 }
 
 export default function CheckoutClient({ params }: { params: Promise<{ linkId: string }> }) {
@@ -40,32 +66,36 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     };
   }, [locale]);
 
-  // Only the error state is stored; the loading text is resolved at render
-  // time so it always uses the active locale's messages.
-  const [loadingIsError, setLoadingIsError] = useState(false);
+  const [phase, setPhase] = useState<Phase>("loading");
   const [linkData, setLinkData] = useState<LinkData | null>(null);
-  const [showQr, setShowQr] = useState(true);
+  const [payRequest, setPayRequest] = useState<PayRequest | null>(null);
+  const [payUriFailure, setPayUriFailure] = useState<PayUriFailure | null>(null);
   const [qrSvg, setQrSvg] = useState("");
-  const [qrUri, setQrUri] = useState("#");
+  const [qrOpen, setQrOpen] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [walletNotOpened, setWalletNotOpened] = useState(false);
+  const [watch, setWatch] = useState<WatchState>("idle");
+  const [copied, setCopied] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [statusIsError, setStatusIsError] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [confirmed, setConfirmed] = useState<ConfirmedPayment | null>(null);
+  const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
 
   const alreadyConfirmed = useRef(false);
   const sharedMuxedId = useRef<string | null>(null);
   const connectInFlight = useRef(false);
   const cancelledRef = useRef(false);
-  const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
+  const watching = useRef(false);
 
+  const feeAmount = linkData?.fee_usdc ?? "0";
+  const hasFee = Boolean(linkData?.fee_usdc) && !/^0*(\.0*)?$/.test(feeAmount);
   const amountDisplay = linkData ? formatAmount(linkData.amount_usdc, linkData.currency, locale) : "";
   // The backend builds the fee leg in the same asset as the payment, so the
   // fee is denominated in the link's currency, not always USDC.
-  const feeAmount = Number(linkData?.fee_usdc ?? 0);
-  const feeDisplay = linkData?.fee_usdc ? formatAmount(linkData.fee_usdc, linkData.currency, locale) : "";
-  const totalDisplay = linkData
-    ? formatAmount(Number(linkData.amount_usdc) + feeAmount, linkData.currency, locale)
-    : "";
+  const feeDisplay = hasFee && linkData ? formatAmount(feeAmount, linkData.currency, locale) : "";
+  const totalExact = linkData && hasFee ? addDecimals(linkData.amount_usdc, feeAmount) : null;
+  const totalDisplay = linkData ? formatAmount(totalExact ?? linkData.amount_usdc, linkData.currency, locale) : "";
 
   function setStatusMsg(msg: string, isError = false) {
     if (cancelledRef.current) return;
@@ -86,11 +116,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       // sessionStorage unavailable — ignore
     }
     setConfirmed(payment);
+    setPhase("confirmed");
   }
 
   // Asks only about this payer's own session, so a checkout page never
   // sees anyone else's payments. A 404 (session not yet visible) just means
-  // keep waiting.
+  // keep waiting. Only the backend reconciler (via Horizon) decides
+  // "confirmed" — never this page.
   async function pollForConfirmation(
     pollLinkId: string,
     muxedId: string,
@@ -116,6 +148,19 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     return null;
   }
 
+  // Long, silent watch for the wallet/QR path, which has no "just submitted"
+  // moment to bound the wait against. Restartable via "Check again".
+  function startAmbientWatch() {
+    const muxedId = sharedMuxedId.current;
+    if (!muxedId || watching.current || alreadyConfirmed.current) return;
+    watching.current = true;
+    pollForConfirmation(linkId, muxedId, AMBIENT_POLL_ATTEMPTS, POLL_INTERVAL_MS).then((result) => {
+      watching.current = false;
+      if (result) showSuccess(result);
+      else if (!cancelledRef.current && !alreadyConfirmed.current) setWatch((w) => (w === "waiting" ? "stale" : w));
+    });
+  }
+
   // The one server round trip reserves the payer-chosen muxed_id against
   // this link. A collision is astronomically unlikely with a real random
   // 64-bit value, but the correct response was always "pick a new one and
@@ -131,34 +176,89 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       });
       if (res.ok) return candidateId;
       const body = await res.json().catch(() => ({}));
-      lastError = new Error(body.message || "session reservation failed");
+      lastError = Object.assign(new Error(body.message || "session reservation failed"), { status: res.status });
       if (res.status !== 409) throw lastError; // only retry on a genuine collision
     }
     throw lastError;
   }
 
-  // Renders the SEP-7 `web+stellar:pay` request as a scannable QR code and
-  // makes the same URI directly tappable — on a phone that already has a
-  // Stellar wallet installed, tapping opens it without needing a camera at
-  // all. Falls back to hiding this option if it can't be built, since
-  // Freighter still works on its own.
-  async function setupQrPayment(muxedId: string) {
+  // Builds the SEP-7 `web+stellar:pay` request used by both the "Pay with
+  // wallet" button (phones) and the QR code (desktop → phone). The URI is
+  // validated against the link before use; a link with a platform fee can't
+  // be expressed as one SEP-7 payment, so the backend refuses it and only the
+  // prepared-transaction (Freighter) path remains.
+  async function setupWalletPayment(muxedId: string, link: LinkData) {
     try {
       const query = new URLSearchParams({ linkId, muxed_id: muxedId });
       const res = await fetch(`${API_BASE}/payments/pay-uri?${query.toString()}`);
-      const body = await res.json();
+      const body = await res.json().catch(() => ({}));
       if (cancelledRef.current) return;
-      if (!res.ok) throw new Error(body.message || "could not build a payment request");
+      if (!res.ok) {
+        const failure = classifyPayUriFailure(res.status, body.message);
+        if (failure === "closed") {
+          setPhase("closed");
+          return;
+        }
+        setPayUriFailure(failure);
+        if (failure === "error") reportError("checkout: pay-uri failed", { status: res.status });
+        return;
+      }
+      const request = parsePayUri(body.uri, { destination: link.stellar_base_address, amount: link.amount_usdc });
+      if (!request) {
+        reportError("checkout: pay-uri did not match the link", { status: res.status });
+        setPayUriFailure("error");
+        return;
+      }
       const qr = qrcode(0, "M");
-      qr.addData(body.uri);
+      qr.addData(request.uri);
       qr.make();
       if (cancelledRef.current) return;
       setQrSvg(qr.createSvgTag(5, 8));
-      setQrUri(body.uri);
+      setPayRequest(request);
     } catch (err) {
-      reportError("checkout: QR setup failed", err);
+      reportError("checkout: wallet payment setup failed", err);
       if (cancelledRef.current) return;
-      setShowQr(false);
+      setPayUriFailure("error");
+    }
+  }
+
+  function handlePayWithWallet() {
+    // The anchor's href does the navigation; this only arms the fallback and
+    // the "waiting" state. The page being hidden means a wallet took over.
+    setWalletNotOpened(false);
+    setWatch("waiting");
+    startAmbientWatch();
+    let hidden = false;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") hidden = true;
+    };
+    const onBlur = () => {
+      hidden = true;
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("blur", onBlur);
+    window.setTimeout(() => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("blur", onBlur);
+      if (!hidden && !cancelledRef.current && !alreadyConfirmed.current) {
+        setWalletNotOpened(true);
+        setQrOpen(true);
+      }
+    }, WALLET_OPEN_GRACE_MS);
+  }
+
+  function handleCheckAgain() {
+    setWatch("waiting");
+    startAmbientWatch();
+  }
+
+  async function copy(value: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+      window.setTimeout(() => setCopied((c) => (c === key ? null : c)), 3000);
+    } catch {
+      setCopied(null);
     }
   }
 
@@ -211,11 +311,8 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       setStatusMsg(t("stageConfirm"));
       // Short, bounded wait — Horizon's submit call above only returns once
       // the transaction is already in a ledger, so this is just waiting on
-      // our own reconciler to notice, typically a few seconds. The QR
-      // path's own ambient watcher (started on page load) has no such
-      // deadline, since there's no way to know when someone might finish
-      // scanning.
-      const result = await pollForConfirmation(linkId, muxedId, 40, 2000);
+      // our own reconciler to notice, typically a few seconds.
+      const result = await pollForConfirmation(linkId, muxedId, 40, POLL_INTERVAL_MS);
 
       if (result) {
         showSuccess(result);
@@ -231,18 +328,22 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     }
   }
 
-  // Detect Freighter availability upfront so we can give the payer a clear
-  // message before they click, rather than a confusing post-click error.
+  // Detect Freighter availability and touch input once, after hydration.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- matchMedia is client-only; read once after hydration
+    setMobile(isTouchDevice());
     // isConnected() throws / returns an error object on browsers where the
-    // extension is categorically absent (Safari, Firefox without the add-on,
-    // etc.). Any failure path means Freighter is unavailable.
-    freighterApi.isConnected().then((res) => {
-      if (cancelledRef.current) return;
-      setFreighterAvailable(!res.error && res.isConnected !== false);
-    }).catch(() => {
-      setFreighterAvailable(false);
-    });
+    // extension is categorically absent (Safari, mobile, Firefox without the
+    // add-on). Any failure path means Freighter is unavailable.
+    freighterApi
+      .isConnected()
+      .then((res) => {
+        if (cancelledRef.current) return;
+        setFreighterAvailable(!res.error && res.isConnected !== false);
+      })
+      .catch(() => {
+        setFreighterAvailable(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -254,14 +355,26 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     const storageKey = `konfirm:muxed_id:${linkId}`;
 
     async function init() {
-      const res = await fetch(`${API_BASE}/links/${linkId}/public`);
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE}/links/${encodeURIComponent(linkId)}/public`);
+      } catch {
+        if (!cancelled) setPhase("notFound");
+        return;
+      }
       if (cancelled) return;
       if (!res.ok) {
-        setLoadingIsError(true);
+        setPhase("notFound");
         return;
       }
       const data: LinkData = await res.json();
+      if (cancelled) return;
       setLinkData(data);
+      if (linkClosed(data)) {
+        setPhase("closed");
+        return;
+      }
+      setPhase("ready");
       try {
         const existing = sessionStorage.getItem(storageKey);
         if (existing) {
@@ -271,21 +384,19 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
           sessionStorage.setItem(storageKey, sharedMuxedId.current);
         }
       } catch (err) {
+        if (cancelled) return;
+        if ((err as { status?: number }).status === 400) {
+          setPhase("closed");
+          return;
+        }
         reportError("checkout: could not reserve a payment session", err);
         setStatusMsg(friendlyMessage(err), true);
-        setShowQr(false);
+        setPayUriFailure("error");
         return;
       }
-      // QR and mobile wallets pay the link amount. A platform fee on this
-      // link is owed by the merchant and settled from their dashboard
-      // (docs/design/qr-fee-collection.md, Option B), so it isn't added here.
-      await setupQrPayment(sharedMuxedId.current);
-      // Long, silent watch — up to 10 minutes — for the QR/mobile-wallet
-      // path, which has no "just submitted" moment to bound the wait
-      // against.
-      pollForConfirmation(linkId, sharedMuxedId.current, 300, 2000).then((result) => {
-        if (result) showSuccess(result);
-      });
+      if (cancelled) return;
+      await setupWalletPayment(sharedMuxedId.current, data);
+      startAmbientWatch();
     }
 
     cancelledRef.current = false;
@@ -297,20 +408,55 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkId]);
 
+  const qrBlock = payRequest && (
+    <div className="qr-section">
+      <div className="qr-label">{t("scanQr")}</div>
+      <a
+        className="qr-box"
+        href={payRequest.uri}
+        aria-label={t("qrAriaLabel")}
+        dangerouslySetInnerHTML={{ __html: qrSvg }}
+      />
+      <div className="qr-hint">{t("qrHint")}</div>
+    </div>
+  );
+
+  const freighterBlock =
+    freighterAvailable === true ? (
+      <>
+        <button
+          type="button"
+          className={payRequest && mobile ? "secondary" : "primary"}
+          disabled={connecting}
+          onClick={handleConnect}
+        >
+          {t("connectFreighter")}
+        </button>
+        <div className={`status${statusIsError ? " error" : ""}`} role="status">
+          {status}
+        </div>
+      </>
+    ) : freighterAvailable === false && !mobile && !payRequest ? (
+      <div className="status error">{t("freighterUnavailable")}</div>
+    ) : (
+      status && <div className={`status${statusIsError ? " error" : ""}`}>{status}</div>
+    );
+
   return (
     <div className="page-center">
-      <div className="card">
+      <div className="card checkout-card">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
         </div>
 
-        {!linkData && !confirmed && <div>{t(loadingIsError ? "notFound" : "loading")}</div>}
+        {phase === "loading" && <div role="status">{t("loading")}</div>}
+        {phase === "notFound" && <div role="alert">{t("notFound")}</div>}
 
-        {linkData && !confirmed && (
+        {linkData && (phase === "ready" || phase === "closed") && (
           <div>
             <div className="merchant-label">{t("payMerchantHeading", { merchant: linkData.merchant_name })}</div>
             <div className="desc-label">{linkData.description || t("defaultDescription")}</div>
-            {feeAmount > 0 ? (
+            {hasFee ? (
               <>
                 <div className="amount-display">{totalDisplay}</div>
                 <div className="sub" style={{ marginTop: -8, marginBottom: 16 }}>
@@ -321,55 +467,134 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
               <div className="amount-display">{amountDisplay}</div>
             )}
 
-            {showQr && (
-              <>
-                <div className="qr-section">
-                  <div className="qr-label">{t("scanQr")}</div>
-                  {feeAmount > 0 && (
-                    <div className="sub" style={{ marginBottom: 8 }}>
-                      {t("feePaidByMerchant", { amount: amountDisplay })}
-                    </div>
-                  )}
-                  <a
-                    className="qr-box"
-                    href={qrUri}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t("qrAriaLabel")}
-                    dangerouslySetInnerHTML={{ __html: qrSvg }}
-                  />
-                  <div className="qr-hint">{t("qrHint")}</div>
-                </div>
-                <div className="divider">{t("orDivider")}</div>
-              </>
+            {phase === "closed" && (
+              <div className="status error" role="alert">
+                {t("linkClosed")}
+              </div>
             )}
 
-            {freighterAvailable === false ? (
-              <div className="status error">
-                {t("freighterUnavailable")}
-              </div>
-            ) : (
+            {phase === "ready" && (
               <>
-                <button type="button" className="primary" disabled={connecting} onClick={handleConnect}>
-                  {t("connectFreighter")}
-                </button>
-                <div className={`status${statusIsError ? " error" : ""}`}>{status}</div>
+                {payRequest && (
+                  <>
+                    {mobile ? (
+                      <>
+                        <a
+                          className="primary pay-with-wallet"
+                          href={payRequest.uri}
+                          onClick={handlePayWithWallet}
+                          data-testid="pay-with-wallet"
+                        >
+                          {t("payWithWallet")}
+                        </a>
+                        <p className="sub center">{t("payWithWalletHint")}</p>
+                        {walletNotOpened && (
+                          <div className="status" role="alert">
+                            {t("walletNotOpened")}
+                          </div>
+                        )}
+                        {(walletNotOpened || qrOpen) && (
+                          <div className="manual-pay">
+                            <div className="manual-row">
+                              <span className="from">{t("manualAddress")}</span>
+                              <span className="mono break">{payRequest.destination}</span>
+                              <button
+                                type="button"
+                                className="secondary small"
+                                onClick={() => void copy(payRequest.destination, "address")}
+                              >
+                                {copied === "address" ? t("copied") : t("copyAddress")}
+                              </button>
+                            </div>
+                            {payRequest.memo && (
+                              <div className="manual-row">
+                                <span className="from">{t("manualMemo")}</span>
+                                <span className="mono">{payRequest.memo}</span>
+                                <button
+                                  type="button"
+                                  className="secondary small"
+                                  onClick={() => void copy(payRequest.memo!, "memo")}
+                                >
+                                  {copied === "memo" ? t("copied") : t("copyMemo")}
+                                </button>
+                              </div>
+                            )}
+                            <div className="manual-row">
+                              <span className="from">{t("manualAmount")}</span>
+                              <span className="mono">
+                                {payRequest.amount} {payRequest.assetCode}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="secondary"
+                          aria-expanded={qrOpen}
+                          onClick={() => setQrOpen((o) => !o)}
+                        >
+                          {qrOpen ? t("hideQr") : t("showQr")}
+                        </button>
+                        {qrOpen && qrBlock}
+                      </>
+                    ) : (
+                      <>
+                        {qrBlock}
+                        <a className="secondary pay-with-wallet" href={payRequest.uri} onClick={handlePayWithWallet}>
+                          {t("payWithWallet")}
+                        </a>
+                      </>
+                    )}
+                    {freighterAvailable === true && <div className="divider">{t("orDivider")}</div>}
+                  </>
+                )}
+
+                {payUriFailure === "fee" && (
+                  <div className="callout" role="note">
+                    <p>{t("feeDesktopOnly")}</p>
+                    {mobile && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => void copy(window.location.href, "page")}
+                      >
+                        {copied === "page" ? t("copied") : t("copyPageLink")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {payUriFailure === "error" && (
+                  <div className="status error" role="alert">
+                    {t("payUriError")}
+                  </div>
+                )}
+
+                {freighterBlock}
+
+                {watch === "waiting" && (
+                  <div className="status" role="status" aria-live="polite">
+                    {t("waitingForPayment")}
+                  </div>
+                )}
+                {watch === "stale" && (
+                  <div className="status" role="status">
+                    {t("stillWaiting")}{" "}
+                    <button type="button" className="secondary" onClick={handleCheckAgain}>
+                      {t("checkAgain")}
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </div>
         )}
 
-        {confirmed && (
-          <div className="success-box">
+        {phase === "confirmed" && confirmed && (
+          <div className="success-box" role="status">
             <div className="tick">✓</div>
             <div className="success-title">{t("successTitle")}</div>
             <div className="success-detail">{t("successDetail")}</div>
-            <a
-              className="txlink"
-              href={explorerTxUrl(confirmed.tx_hash)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a className="txlink" href={explorerTxUrl(confirmed.tx_hash)} target="_blank" rel="noopener noreferrer">
               {t("viewOnExplorer")}
             </a>
           </div>

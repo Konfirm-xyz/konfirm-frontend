@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { friendlyMessage, randomMuxedId } from "./checkout";
+import {
+  addDecimals,
+  classifyPayUriFailure,
+  friendlyMessage,
+  linkClosed,
+  parsePayUri,
+  randomMuxedId,
+  sameDecimal,
+} from "./checkout";
 
 describe("friendlyMessage", () => {
   it("passes through known-safe backend messages verbatim", () => {
@@ -41,5 +49,83 @@ describe("randomMuxedId", () => {
   it("is not trivially constant across calls", () => {
     const ids = new Set(Array.from({ length: 20 }, () => randomMuxedId()));
     expect(ids.size).toBeGreaterThan(1);
+  });
+});
+
+
+const DEST = "G" + "A".repeat(55);
+const OTHER = "G" + "B".repeat(55);
+const URI = `web+stellar:pay?destination=${DEST}&amount=12.5&asset_code=USDC&asset_issuer=${OTHER}&memo=123&memo_type=MEMO_ID&network_passphrase=Test%20SDF%20Network%20%3B%20September%202015`;
+
+describe("classifyPayUriFailure", () => {
+  it("detects the platform-fee refusal", () => {
+    expect(
+      classifyPayUriFailure(
+        400,
+        "this link carries a platform fee and cannot be paid via a SEP-7 QR code; use the prepared-transaction checkout instead",
+      ),
+    ).toBe("fee");
+  });
+  it.each([
+    [404, "link not found"],
+    [400, "link has expired"],
+    [400, "link is not active"],
+    [400, "link has already been used"],
+  ])("treats %s %j as closed", (status, msg) => expect(classifyPayUriFailure(status, msg)).toBe("closed"));
+  it("treats anything else as a generic error", () => {
+    expect(classifyPayUriFailure(500, "boom")).toBe("error");
+    expect(classifyPayUriFailure(400, "muxed_id must fit")).toBe("error");
+  });
+});
+
+describe("parsePayUri", () => {
+  it("accepts a URI matching the link's destination and amount", () => {
+    expect(parsePayUri(URI, { destination: DEST, amount: "12.5000000" })).toMatchObject({
+      destination: DEST,
+      amount: "12.5",
+      assetCode: "USDC",
+      memo: "123",
+    });
+  });
+  it.each([
+    ["javascript:alert(1)//web+stellar:pay?"],
+    ["https://evil.example/?destination=" + DEST],
+    [URI.replace("web+stellar:pay", "web+stellar:tx")],
+    [undefined],
+    [42],
+  ])("rejects a non-SEP-7-pay value %j", (uri) => {
+    expect(parsePayUri(uri, { destination: DEST, amount: "12.5" })).toBeNull();
+  });
+  it("rejects a URI paying a different destination", () => {
+    expect(parsePayUri(URI.replace(DEST, OTHER), { destination: DEST, amount: "12.5" })).toBeNull();
+  });
+  it("rejects a URI for a different amount", () => {
+    expect(parsePayUri(URI.replace("amount=12.5", "amount=125"), { destination: DEST, amount: "12.5" })).toBeNull();
+  });
+});
+
+describe("decimal helpers", () => {
+  it.each([
+    ["12.5", "12.5000000", true],
+    ["0012.50", "12.5", true],
+    ["12", "12.0", true],
+    ["12.5", "12.50001", false],
+    ["1e1", "10", false],
+  ])("sameDecimal(%s, %s) = %s", (a, b, r) => expect(sameDecimal(a, b)).toBe(r));
+  it.each([
+    ["0.1", "0.2", "0.3"],
+    ["10", "0.0000001", "10.0000001"],
+    ["12.5000000", "0.1250000", "12.625"],
+    ["1", "2", "3"],
+  ])("addDecimals(%s, %s) = %s", (a, b, r) => expect(addDecimals(a, b)).toBe(r));
+  it("rejects malformed input", () => expect(addDecimals("abc", "1")).toBeNull());
+});
+
+describe("linkClosed", () => {
+  it("is closed when inactive or past expiry", () => {
+    expect(linkClosed({ active: false })).toBe(true);
+    expect(linkClosed({ active: true, expires_at: "2000-01-01T00:00:00Z" })).toBe(true);
+    expect(linkClosed({ active: true, expires_at: "2999-01-01T00:00:00Z" })).toBe(false);
+    expect(linkClosed({})).toBe(false);
   });
 });

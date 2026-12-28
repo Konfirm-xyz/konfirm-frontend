@@ -20,6 +20,24 @@
     "payMerchantHeading": "Pagar {merchant}",
     "defaultDescription": "Pagamento",
     "feeBreakdown": "{amount} + {fee} de taxa",
-    "qrAriaLabel": "Abrir esta solicitação de pagamento na sua carteira Stellar"
+    "qrAriaLabel": "Abrir esta solicitação de pagamento na sua carteira Stellar",
+    "payWithWallet": "Pagar com carteira",
+    "payWithWalletHint": "Abre seu app de carteira Stellar com este pagamento preenchido.",
+    "walletNotOpened": "Nada abriu? Você precisa de um app de carteira Stellar que aceite links de pagamento (SEP-7). Escaneie o QR code de outro aparelho ou copie os dados abaixo na sua carteira.",
+    "showQr": "Mostrar QR code",
+    "hideQr": "Ocultar QR code",
+    "copyAddress": "Copiar endereço",
+    "copyMemo": "Copiar memo",
+    "copied": "Copiado",
+    "manualAddress": "Enviar para",
+    "manualMemo": "Memo (obrigatório)",
+    "manualAmount": "Valor",
+    "feeDesktopOnly": "Este link inclui uma taxa da plataforma, então ainda não pode ser pago por link de carteira no celular ou QR code. Abra esta página em um navegador de computador com a extensão Freighter para pagar.",
+    "copyPageLink": "Copiar link da página",
+    "waitingForPayment": "Aguardando seu pagamento… Mantenha esta página aberta — ela se atualiza sozinha.",
+    "stillWaiting": "Ainda não vimos seu pagamento. Se você já enviou, pode levar alguns minutos. Não é preciso pagar novamente.",
+    "checkAgain": "Verificar novamente",
+    "linkClosed": "Este link de pagamento não aceita mais pagamentos. Peça um novo link ao comerciante.",
+    "payUriError": "Não foi possível preparar o pagamento pela carteira. Atualize a página para tentar novamente."
   }
 }
