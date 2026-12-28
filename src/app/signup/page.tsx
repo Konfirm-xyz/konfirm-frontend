@@ -93,7 +93,8 @@ function SignupForm() {
       if (!result.ok) {
         throw new Error(result.message || "Check your details — something in that form was not right.");
       }
-      router.push("/activity");
+      // New accounts are 'pending' until the emailed link (/verify-email) is opened.
+      router.push("/activity?welcome=verify-email");
     } catch (err) {
       reportError("signup", err);
       setStatus(err instanceof Error ? err.message : "Could not create your account. Please try again.");
@@ -178,6 +179,8 @@ function SignupForm() {
               type="text"
               placeholder="G..."
               autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
               spellCheck={false}
               required
               value={address}

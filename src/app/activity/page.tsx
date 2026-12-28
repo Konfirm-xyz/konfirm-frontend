@@ -72,6 +72,7 @@ function ActivityContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isAdminPreview = Boolean(searchParams.get("admin_preview"));
+  const justSignedUp = searchParams.get("welcome") === "verify-email";
   const { resolved, data: merchant } = useRequireAuth<Merchant>({
     meEndpoint: "/auth/me",
     loginPath: "/login",
@@ -268,6 +269,12 @@ function ActivityContent() {
       {logoutError && (
         <div className="status error" role="alert">
           Couldn&apos;t log you out — check your connection and try again.
+        </div>
+      )}
+
+      {justSignedUp && (
+        <div className="callout" role="status" style={{ marginBottom: 16 }}>
+          Account created. We sent you an email — open the link in it to verify your address.
         </div>
       )}
 
