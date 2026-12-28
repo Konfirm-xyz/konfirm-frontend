@@ -41,7 +41,13 @@ export default defineConfig({
     {
       name: "iphone-13",
       testMatch: MOBILE_SPECS,
-      use: { ...devices["iPhone 13"] },
+      // WebKit by default (real Safari engine). PW_IPHONE_BROWSER=chromium runs
+      // the same iPhone viewport/UA/touch profile on Chromium where WebKit
+      // can't be installed — that is NOT a Safari test.
+      use: {
+        ...devices["iPhone 13"],
+        ...(process.env.PW_IPHONE_BROWSER === "chromium" ? { browserName: "chromium" as const } : {}),
+      },
     },
     {
       name: "pixel-7",
