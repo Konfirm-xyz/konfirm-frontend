@@ -8,7 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
  * under `src/`, which cannot run under the Playwright runner.
  *
  * Projects:
- * - chromium: desktop; runs every spec.
+ * - chromium: desktop; every spec except the phone flow.
  * - iphone-13 (WebKit) and pixel-7 (Chromium): the phone-first launch flow
  *   (`mobile-flow.spec.ts`). The backend is mocked with route interception,
  *   so these need no running API.
@@ -35,6 +35,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: MOBILE_SPECS,
       use: { ...devices["Desktop Chrome"] },
     },
     {
