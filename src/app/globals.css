@@ -2230,3 +2230,11 @@ button.small {
     height: auto;
   }
 }
+
+/* Installed (standalone) PWA: keep content clear of the notch/home bar. */
+@supports (padding: env(safe-area-inset-top)) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
