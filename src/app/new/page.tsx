@@ -249,6 +249,28 @@ export default function NewPaymentPage() {
     }
   }
 
+  // Native share sheet on phones (WhatsApp, Messages, …); copy is the fallback
+  // when the Web Share API is missing or refuses (desktop browsers, http).
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  async function handleShare() {
+    if (!canShare) {
+      await handleCopy();
+      return;
+    }
+    try {
+      await navigator.share({
+        title: merchant?.name ? `Pay ${merchant.name}` : "Payment request",
+        text: description.trim() ? `Payment request: ${description.trim()}` : "Payment request",
+        url: linkUrl,
+      });
+    } catch (err) {
+      // AbortError = the user closed the share sheet; nothing to report.
+      if ((err as { name?: string })?.name === "AbortError") return;
+      await handleCopy();
+    }
+  }
+
   function handleAnother() {
     setAmount("");
     setDescription("");
@@ -312,6 +334,8 @@ export default function NewPaymentPage() {
                 className="amount-input"
                 type="text"
                 inputMode="decimal"
+                autoComplete="off"
+                enterKeyHint="next"
                 placeholder={"0." + "0".repeat(CURRENCY_DECIMALS[currency])}
                 autoFocus
                 value={amount}
@@ -327,15 +351,32 @@ export default function NewPaymentPage() {
                 id="desc"
                 type="text"
                 placeholder="e.g. A gift for Mom"
+                autoComplete="off"
+                enterKeyHint="done"
                 maxLength={200}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
 
-            <button className="primary" type="submit" disabled={submitting}>
-              {submitting ? "Creating…" : "Create payment link"}
-            </button>
+            {pendingConfirm ? (
+              <div className="callout" role="alertdialog" aria-labelledby="confirm-large">
+                <p id="confirm-large">
+                  Create a link for {pendingConfirm.amountNum.toLocaleString()} {currency}? That&apos;s a large amount —
+                  double-check it before sharing.
+                </p>
+                <button type="button" className="primary" onClick={() => void handleConfirmLargeAmount()} disabled={submitting}>
+                  Yes, create it
+                </button>
+                <button type="button" className="secondary" onClick={() => setPendingConfirm(null)}>
+                  Change amount
+                </button>
+              </div>
+            ) : (
+              <button className="primary" type="submit" disabled={submitting}>
+                {submitting ? "Creating…" : "Create payment link"}
+              </button>
+            )}
             {status && (
               <p id="form-status" className="status" role="alert">
                 {status}
@@ -355,10 +396,13 @@ export default function NewPaymentPage() {
             <p className="visually-hidden" role="status" aria-live="polite">
               {copyAnnouncement}
             </p>
-            <div className="actions">
+            <div className="share-actions">
+              <button type="button" className="primary" onClick={() => void handleShare()} data-testid="share-link">
+                {canShare ? "Share link" : copyLabel === "Copied" ? "Link copied" : "Copy link"}
+              </button>
               <button
                 type="button"
-                className="primary"
+                className="secondary"
                 onClick={() => window.open(linkUrl, "_blank", "noopener,noreferrer")}
               >
                 Open checkout

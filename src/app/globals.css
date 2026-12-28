@@ -2152,3 +2152,81 @@ a.txlink {
 .actions-stack > button {
   width: 100%;
 }
+
+/* ---- Phone-first checkout and sharing (launch Phase C) ---- */
+html,
+body {
+  overflow-x: hidden; /* no horizontal scroll at 360px */
+}
+img,
+svg {
+  max-width: 100%;
+}
+.center {
+  text-align: center;
+}
+.break {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+a.pay-with-wallet {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}
+.manual-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.manual-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+button.small {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.callout p {
+  margin: 0 0 8px;
+}
+.share-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+/* iOS Safari zooms the page when focusing an input under 16px. */
+@media (max-width: 480px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  a.back {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .link-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .qr-box svg {
+    width: min(240px, 70vw);
+    height: auto;
+  }
+}
