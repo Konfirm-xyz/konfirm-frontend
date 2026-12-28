@@ -6,7 +6,21 @@ import { defineConfig, devices } from "@playwright/test";
  * Specs live under `e2e/` and use Playwright's default `.spec.ts` naming.
  * `testDir: ./e2e` alone keeps Playwright away from the vitest unit tests
  * under `src/`, which cannot run under the Playwright runner.
+ *
+ * Projects:
+ * - chromium: desktop; runs every spec.
+ * - iphone-13 (WebKit) and pixel-7 (Chromium): the phone-first launch flow
+ *   (`mobile-flow.spec.ts`). The backend is mocked with route interception,
+ *   so these need no running API.
+ *
+ * Server: production build by default (`npm run build` first), on port 3100
+ * so it never collides with a dev server. Set PLAYWRIGHT_WEB_COMMAND to
+ * override (e.g. "npm run dev -- -p 3100").
  */
+const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${PORT}`;
+const MOBILE_SPECS = /mobile-flow\.spec\.ts/;
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.{e2e,spec}.ts",
@@ -15,7 +29,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
+    baseURL: BASE_URL,
     trace: "on-first-retry",
   },
   projects: [
@@ -23,11 +37,23 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "iphone-13",
+      testMatch: MOBILE_SPECS,
+      use: { ...devices["iPhone 13"] },
+    },
+    {
+      name: "pixel-7",
+      testMatch: MOBILE_SPECS,
+      use: { ...devices["Pixel 7"] },
+    },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: process.env.PLAYWRIGHT_BASE_URL
+    ? undefined
+    : {
+        command: process.env.PLAYWRIGHT_WEB_COMMAND ?? `npm run start -- -p ${PORT}`,
+        url: BASE_URL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 });
