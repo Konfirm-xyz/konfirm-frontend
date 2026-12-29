@@ -8,12 +8,15 @@ import { useRequireAuth, broadcastLogout } from "@/lib/useAuth";
 import { formatAmount } from "@/lib/format";
 import { isTerminalAuthFailure, shouldShowPollError } from "@/lib/poll";
 import FeeSettlement from "@/components/fee-settlement";
+import { receivedAmount } from "@/lib/payment-amount";
 
 type PaymentStatus = "paid" | "held" | "refunded" | "disputed";
 
 interface Payment {
   id: string;
   net_usdc: string;
+  net_amount?: string | null;
+  fx_rate_to_usd?: string | null;
   asset_code: string;
   payer_address: string;
   link_description: string | null;
@@ -201,7 +204,8 @@ function ActivityContent() {
   payments
     .filter((p) => p.status === "paid")
     .forEach((p) => {
-      totals[p.asset_code] = (totals[p.asset_code] || 0) + Number(p.net_usdc);
+      const received = receivedAmount(p);
+      if (received !== null) totals[p.asset_code] = (totals[p.asset_code] || 0) + received;
     });
   const hasBalances = Object.keys(totals).length > 0;
 
@@ -340,7 +344,7 @@ function ActivityContent() {
                   aria-controls={`payment-${p.id}`}
                   onClick={() => setExpandedId(expandedId === p.id ? null : p.id)}
                 >
-                  <span className="payment-amount">{formatAmount(Number(p.net_usdc), p.asset_code)}</span>
+                  <span className="payment-amount">{formatAmount(receivedAmount(p), p.asset_code)}</span>
                   <span className={`badge badge-${p.status}`}>{p.status}</span>
                   {p.status === "held" && (
                     <span className="payment-reason">
