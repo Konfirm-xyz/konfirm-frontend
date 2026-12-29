@@ -135,8 +135,7 @@ test.describe("live testnet: phone merchant → phone payer → Konfirmed", () =
     // Checkout flips to Konfirmed only when the backend (reconciler) says so
     await expect(payer.getByText("Konfirmed", { exact: true })).toBeVisible({ timeout: KONFIRM_BUDGET_MS });
     t.konfirmed_seen = Date.now();
-    const explorer = await payer.getByRole("link", { name: /explorer/i }).getAttribute("href");
-    expect(explorer).toContain(paid.hash);
+    await expect(payer.getByRole("link", { name: /stellar\.expert/i })).toHaveAttribute("href", new RegExp(paid.hash));
     await payerCtx.close();
 
     // Merchant sees it on /activity
