@@ -144,6 +144,8 @@ test.describe("live testnet: phone merchant → phone payer → Konfirmed", () =
     const row = page.locator(".payment-row").first();
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(row.locator(".badge")).toHaveText("paid");
+    // The amount the link asked for, in its own asset — not the USD equivalent.
+    await expect(row.locator(".payment-amount")).toHaveText(/1\.25(0*)?\s*XLM/);
     await expectNoHorizontalScroll(page);
     t.activity_seen = Date.now();
 
