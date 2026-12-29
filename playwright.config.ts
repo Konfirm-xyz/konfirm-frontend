@@ -19,7 +19,8 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${PORT}`;
-const MOBILE_SPECS = /mobile-flow\.spec\.ts/;
+// live-testnet.spec.ts is skipped unless E2E_LIVE=1 (launch/e2e/run.sh).
+const MOBILE_SPECS = /(mobile-flow|live-testnet)\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./e2e",
