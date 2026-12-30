@@ -147,7 +147,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       amount: link ? ((fee ? addDecimals(link.amount_usdc, fee) : null) ?? link.amount_usdc) : "0",
       asset: link?.currency ?? "",
       merchant: link?.merchant_name ?? "",
-      description: link?.description ?? null,
+      description: link?.description || null,
       paid_at: paidAt ?? new Date().toISOString(),
       reference: memoRef.current ?? payment.muxed_id,
     };

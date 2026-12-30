@@ -229,6 +229,24 @@ describe("CheckoutClient (phone-first)", () => {
       expect(sessionStorage.getItem(`konfirm:muxed_id:${LINK_ID}`)).toBeNull();
     });
 
+    it("keeps the receipt across a reload when the link has an empty description", async () => {
+      let confirmed = false;
+      mockBackend({
+        link: { description: "" },
+        session: () => json(confirmed ? { confirmed: true, payment: { tx_hash: TX } } : { confirmed: false, payment: null }),
+      });
+      await renderCheckout();
+      await screen.findByRole("link", { name: "Pay with wallet" });
+      confirmed = true;
+      await screen.findByRole("heading", { level: 1, name: "Konfirmed" }, { timeout: 5000 });
+      cleanup(); // reload
+      const fetchMock = mockBackend();
+      await renderCheckout();
+      expect(await screen.findByRole("heading", { level: 1, name: "Konfirmed" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Pay with wallet" })).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("on reload with a stored receipt, shows the receipt and no Pay button, without calling the backend", async () => {
       sessionStorage.setItem(RECEIPT_KEY, JSON.stringify(SAVED));
       const fetchMock = mockBackend();

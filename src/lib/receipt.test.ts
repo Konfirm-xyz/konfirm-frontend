@@ -26,6 +26,14 @@ describe("parseReceipt", () => {
     expect(parseReceipt(JSON.stringify(GOOD))).toEqual(GOOD);
   });
 
+  it("accepts an empty description or reference as null (links can have description \"\")", () => {
+    expect(parseReceipt(JSON.stringify({ ...GOOD, description: "", reference: "" }))).toEqual({
+      ...GOOD,
+      description: null,
+      reference: null,
+    });
+  });
+
   it("defaults missing optional fields to null", () => {
     const rest: Partial<Receipt> = { ...GOOD };
     delete rest.description;
@@ -53,6 +61,12 @@ describe("parseReceipt", () => {
 
 describe("load/save/clear", () => {
   afterEach(() => sessionStorage.clear());
+
+  it("stores an empty description as null", () => {
+    saveReceipt(LINK, { ...GOOD, description: "" });
+    expect(JSON.parse(sessionStorage.getItem(receiptStorageKey(LINK))!).description).toBeNull();
+    expect(loadReceipt(LINK)).toEqual({ ...GOOD, description: null });
+  });
 
   it("saves and loads per link", () => {
     saveReceipt(LINK, GOOD);
