@@ -183,4 +183,104 @@ describe("CheckoutClient (phone-first)", () => {
     await new Promise((r) => setTimeout(r, 2700));
     expect(screen.queryByText(/Nothing opened\?/)).toBeNull();
   });
+
+  describe("receipt that survives reload", () => {
+    const RECEIPT_KEY = `konfirm:receipt:${LINK_ID}`;
+    const TX = "117b1d" + "0".repeat(53) + "b356c";
+    const SAVED = {
+      tx_hash: TX,
+      amount: "12.5000000",
+      asset: "USDC",
+      merchant: "Ada's Bakery",
+      description: "Cake",
+      paid_at: "2026-12-30T14:05:00.000Z",
+      reference: "42",
+    };
+
+    it("on Konfirmed, shows and stores a receipt with amount, payee, time, reference and explorer link", async () => {
+      let confirmed = false;
+      mockBackend({
+        session: () =>
+          json(
+            confirmed
+              ? { confirmed: true, payment: { tx_hash: TX, created_at: "2026-12-30T14:05:00.000Z" } }
+              : { confirmed: false, payment: null },
+          ),
+      });
+      await renderCheckout();
+      await screen.findByRole("link", { name: "Pay with wallet" });
+      confirmed = true;
+      expect(await screen.findByRole("heading", { level: 1, name: "Konfirmed" }, { timeout: 5000 })).toBeInTheDocument();
+      expect(screen.getByText("12.50 USDC")).toBeInTheDocument();
+      expect(screen.getByText("Ada's Bakery received your payment.")).toBeInTheDocument();
+      expect(screen.getByText("Cake")).toBeInTheDocument();
+      expect(screen.getByText("42")).toBeInTheDocument();
+      expect(screen.getByText("117b1d…b356c")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /stellar\.expert/ })).toHaveAttribute(
+        "href",
+        `https://stellar.expert/explorer/testnet/tx/${TX}`,
+      );
+      expect(screen.getByText(/2026/).closest("time")).toHaveAttribute("dateTime", "2026-12-30T14:05:00.000Z");
+      expect(screen.getByText(/Payment Konfirmed\. Ada's Bakery received 12\.50 USDC/)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Pay with wallet" })).toBeNull();
+      const stored = JSON.parse(sessionStorage.getItem(RECEIPT_KEY) ?? "null");
+      expect(stored).toMatchObject({ tx_hash: TX, amount: "12.5000000", asset: "USDC", merchant: "Ada's Bakery", reference: "42" });
+      expect(sessionStorage.getItem(`konfirm:muxed_id:${LINK_ID}`)).toBeNull();
+    });
+
+    it("on reload with a stored receipt, shows the receipt and no Pay button, without calling the backend", async () => {
+      sessionStorage.setItem(RECEIPT_KEY, JSON.stringify(SAVED));
+      const fetchMock = mockBackend();
+      await renderCheckout();
+      expect(await screen.findByRole("heading", { level: 1, name: "Konfirmed" })).toBeInTheDocument();
+      expect(screen.getByText("12.50 USDC")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Pay with wallet" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Make another payment" })).toHaveClass("secondary");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("on reload without a receipt, shows the normal checkout with an h1", async () => {
+      mockBackend();
+      await renderCheckout();
+      expect(await screen.findByRole("link", { name: "Pay with wallet" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Pay Ada's Bakery" })).toBeInTheDocument();
+    });
+
+    it("ignores (and drops) a corrupt stored receipt", async () => {
+      sessionStorage.setItem(RECEIPT_KEY, "{not json");
+      mockBackend();
+      await renderCheckout();
+      expect(await screen.findByRole("link", { name: "Pay with wallet" })).toBeInTheDocument();
+      expect(screen.queryByText("Konfirmed")).toBeNull();
+      expect(sessionStorage.getItem(RECEIPT_KEY)).toBeNull();
+    });
+
+    it("'Make another payment' clears the receipt and starts a fresh session that the old payment can't re-confirm", async () => {
+      sessionStorage.setItem(RECEIPT_KEY, JSON.stringify(SAVED));
+      const OLD = "999";
+      sessionStorage.setItem(`konfirm:muxed_id:${LINK_ID}`, OLD);
+      const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url.endsWith(`/links/${LINK_ID}/public`)) return json(LINK);
+        if (url.endsWith(`/links/${LINK_ID}/sessions`) && init?.method === "POST") return json({}, 201);
+        if (url.includes("/payments/pay-uri")) return json({ uri: PAY_URI });
+        // The old session is paid; any new one is not.
+        if (url.includes(`/sessions/${OLD}`)) return json({ confirmed: true, payment: { tx_hash: TX } });
+        if (url.includes(`/links/${LINK_ID}/sessions/`)) return json({ confirmed: false, payment: null });
+        throw new Error(`unexpected fetch ${url}`);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      await renderCheckout();
+      await userEvent.click(await screen.findByRole("button", { name: "Make another payment" }));
+      expect(await screen.findByRole("link", { name: "Pay with wallet" })).toBeInTheDocument();
+      expect(sessionStorage.getItem(RECEIPT_KEY)).toBeNull();
+      const post = fetchMock.mock.calls.find(([u, i]) => String(u).endsWith("/sessions") && i?.method === "POST");
+      expect(post).toBeDefined();
+      const newId = JSON.parse(String(post![1].body)).muxed_id;
+      expect(newId).not.toBe(OLD);
+      expect(sessionStorage.getItem(`konfirm:muxed_id:${LINK_ID}`)).toBe(newId);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`/sessions/${OLD}`))).toBe(false);
+      await new Promise((r) => setTimeout(r, 2300));
+      expect(screen.queryByText("Konfirmed")).toBeNull();
+    });
+  });
 });

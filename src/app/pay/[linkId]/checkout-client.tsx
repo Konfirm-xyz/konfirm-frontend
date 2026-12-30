@@ -18,6 +18,15 @@ import {
 import { explorerTxUrl } from "@/lib/stellar-explorer";
 import { reportError } from "@/lib/report-error";
 import { formatAmount } from "@/lib/format";
+import { STELLAR_NETWORK } from "@/lib/network";
+import {
+  clearReceipt,
+  formatReceiptTime,
+  loadReceipt,
+  saveReceipt,
+  shortHash,
+  type Receipt,
+} from "@/lib/receipt";
 
 const HORIZON_URL = "https://horizon-testnet.stellar.org";
 
@@ -42,6 +51,8 @@ interface LinkData {
 interface ConfirmedPayment {
   tx_hash: string;
   muxed_id: string;
+  /** When the payment landed, as the backend recorded it. */
+  paid_at?: string;
 }
 
 type Phase = "loading" | "notFound" | "closed" | "ready" | "confirmed";
@@ -79,14 +90,23 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   const [status, setStatus] = useState("");
   const [statusIsError, setStatusIsError] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [confirmed, setConfirmed] = useState<ConfirmedPayment | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
+  // Bumped to start a brand-new checkout session ("Make another payment").
+  const [sessionNonce, setSessionNonce] = useState(0);
 
   const alreadyConfirmed = useRef(false);
   const sharedMuxedId = useRef<string | null>(null);
   const connectInFlight = useRef(false);
   const cancelledRef = useRef(false);
   const watching = useRef(false);
+  // Read from async callbacks (poll loops started inside init), which would
+  // otherwise see the state captured by a stale render.
+  const linkRef = useRef<LinkData | null>(null);
+  const memoRef = useRef<string | null>(null);
+  // Incremented per checkout session; poll loops from an older session stop
+  // instead of reporting that session's (already receipted) payment again.
+  const sessionGen = useRef(0);
 
   const feeAmount = linkData?.fee_usdc ?? "0";
   const hasFee = Boolean(linkData?.fee_usdc) && !/^0*(\.0*)?$/.test(feeAmount);
@@ -107,16 +127,57 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     if (cancelledRef.current) return;
     if (alreadyConfirmed.current) return; // either path can win; only act on the first
     alreadyConfirmed.current = true;
-    // The reserved session is spent once paid; drop it so reopening this
-    // (reusable) link reserves a fresh muxed_id instead of replaying the old
-    // receipt. The tx stays in component state for the success view.
+    // The reserved session is spent once paid; drop it so a new payment
+    // reserves a fresh muxed_id. What was paid is kept as a receipt instead,
+    // so reloading this (reusable) link shows the receipt rather than a fresh
+    // "Pay with wallet" that invites paying twice.
     try {
       sessionStorage.removeItem(`konfirm:muxed_id:${linkId}`);
     } catch {
       // sessionStorage unavailable — ignore
     }
-    setConfirmed(payment);
+    const link = linkRef.current;
+    const fee = link?.fee_usdc && !/^0*(\.0*)?$/.test(link.fee_usdc) ? link.fee_usdc : null;
+    const paidAt = payment.paid_at && !Number.isNaN(new Date(payment.paid_at).getTime()) ? payment.paid_at : null;
+    const next: Receipt = {
+      tx_hash: payment.tx_hash,
+      amount: link ? ((fee ? addDecimals(link.amount_usdc, fee) : null) ?? link.amount_usdc) : "0",
+      asset: link?.currency ?? "",
+      merchant: link?.merchant_name ?? "",
+      description: link?.description ?? null,
+      paid_at: paidAt ?? new Date().toISOString(),
+      reference: memoRef.current ?? payment.muxed_id,
+    };
+    if (link) saveReceipt(linkId, next);
+    setReceipt(next);
     setPhase("confirmed");
+  }
+
+  // Explicitly starts a new checkout for this link: the old receipt goes,
+  // and init runs again to reserve a fresh session.
+  function handleMakeAnotherPayment() {
+    clearReceipt(linkId);
+    try {
+      sessionStorage.removeItem(`konfirm:muxed_id:${linkId}`);
+    } catch {
+      // ignore
+    }
+    sessionGen.current += 1;
+    alreadyConfirmed.current = false;
+    watching.current = false;
+    sharedMuxedId.current = null;
+    memoRef.current = null;
+    setReceipt(null);
+    setPayRequest(null);
+    setPayUriFailure(null);
+    setQrSvg("");
+    setQrOpen(false);
+    setWalletNotOpened(false);
+    setWatch("idle");
+    setStatus("");
+    setStatusIsError(false);
+    setPhase("loading");
+    setSessionNonce((n) => n + 1);
   }
 
   // Asks only about this payer's own session, so a checkout page never
@@ -129,16 +190,24 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     attempts: number,
     intervalMs: number,
   ): Promise<ConfirmedPayment | null> {
+    const gen = sessionGen.current;
     for (let i = 0; i < attempts; i++) {
-      if (cancelledRef.current || alreadyConfirmed.current) return null;
+      if (cancelledRef.current || alreadyConfirmed.current || gen !== sessionGen.current) return null;
       try {
         const res = await fetch(
           `${API_BASE}/links/${encodeURIComponent(pollLinkId)}/sessions/${encodeURIComponent(muxedId)}`,
         );
         if (res.ok) {
-          const body: { confirmed: boolean; payment: { tx_hash: string } | null } = await res.json();
-          if (cancelledRef.current) return null;
-          if (body.confirmed && body.payment) return { tx_hash: body.payment.tx_hash, muxed_id: muxedId };
+          const body: { confirmed: boolean; payment: { tx_hash: string; created_at?: string } | null } =
+            await res.json();
+          if (cancelledRef.current || gen !== sessionGen.current) return null;
+          if (body.confirmed && body.payment) {
+            return {
+              tx_hash: body.payment.tx_hash,
+              muxed_id: muxedId,
+              paid_at: typeof body.payment.created_at === "string" ? body.payment.created_at : undefined,
+            };
+          }
         }
       } catch {
         // A network blip or malformed body must not reject the chain; keep polling.
@@ -154,7 +223,9 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     const muxedId = sharedMuxedId.current;
     if (!muxedId || watching.current || alreadyConfirmed.current) return;
     watching.current = true;
+    const gen = sessionGen.current;
     pollForConfirmation(linkId, muxedId, AMBIENT_POLL_ATTEMPTS, POLL_INTERVAL_MS).then((result) => {
+      if (gen !== sessionGen.current) return; // a newer session owns the watch now
       watching.current = false;
       if (result) showSuccess(result);
       else if (!cancelledRef.current && !alreadyConfirmed.current) setWatch((w) => (w === "waiting" ? "stale" : w));
@@ -214,6 +285,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       qr.make();
       if (cancelledRef.current) return;
       setQrSvg(qr.createSvgTag(5, 8));
+      memoRef.current = request.memo;
       setPayRequest(request);
     } catch (err) {
       reportError("checkout: wallet payment setup failed", err);
@@ -355,6 +427,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     const storageKey = `konfirm:muxed_id:${linkId}`;
 
     async function init() {
+      // Already paid in this tab: show that receipt, not a new checkout.
+      const saved = loadReceipt(linkId);
+      if (saved) {
+        setReceipt(saved);
+        setPhase("confirmed");
+        return;
+      }
       let res: Response;
       try {
         res = await fetch(`${API_BASE}/links/${encodeURIComponent(linkId)}/public`);
@@ -369,6 +448,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       }
       const data: LinkData = await res.json();
       if (cancelled) return;
+      linkRef.current = data;
       setLinkData(data);
       if (linkClosed(data)) {
         setPhase("closed");
@@ -406,7 +486,18 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       cancelledRef.current = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkId]);
+  }, [linkId, sessionNonce]);
+
+  // A persistent live region for the payment landing, so it is announced even
+  // though the receipt view is freshly mounted. (Error states use role=alert,
+  // which is announced on insertion.)
+  const announcement =
+    phase === "confirmed" && receipt
+      ? t("announceConfirmed", {
+          merchant: receipt.merchant,
+          amount: formatAmount(receipt.amount, receipt.asset, locale),
+        })
+      : "";
 
   const qrBlock = payRequest && (
     <div className="qr-section">
@@ -449,12 +540,20 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
           <span className="mark">✓</span> Konfirm
         </div>
 
+        <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </div>
+
         {phase === "loading" && <div role="status">{t("loading")}</div>}
-        {phase === "notFound" && <div role="alert">{t("notFound")}</div>}
+        {phase === "notFound" && (
+          <div role="alert">
+            <h1 className="checkout-message">{t("notFound")}</h1>
+          </div>
+        )}
 
         {linkData && (phase === "ready" || phase === "closed") && (
           <div>
-            <div className="merchant-label">{t("payMerchantHeading", { merchant: linkData.merchant_name })}</div>
+            <h1 className="merchant-label">{t("payMerchantHeading", { merchant: linkData.merchant_name })}</h1>
             <div className="desc-label">{linkData.description || t("defaultDescription")}</div>
             {hasFee ? (
               <>
@@ -589,14 +688,64 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
           </div>
         )}
 
-        {phase === "confirmed" && confirmed && (
-          <div className="success-box" role="status">
-            <div className="tick">✓</div>
-            <div className="success-title">{t("successTitle")}</div>
-            <div className="success-detail">{t("successDetail")}</div>
-            <a className="txlink" href={explorerTxUrl(confirmed.tx_hash)} target="_blank" rel="noopener noreferrer">
+        {phase === "confirmed" && receipt && (
+          <div className="receipt">
+            <div className="success-box">
+              <div className="tick" aria-hidden="true">
+                ✓
+              </div>
+              <h1 className="success-title">{t("successTitle")}</h1>
+              <p className="success-detail">{t("receiptReceived", { merchant: receipt.merchant })}</p>
+            </div>
+            <section className="receipt-card" aria-label={t("receiptLabel")}>
+              <p className="receipt-amount">{formatAmount(receipt.amount, receipt.asset, locale)}</p>
+              <dl className="receipt-rows">
+                {receipt.description && (
+                  <div>
+                    <dt>{t("receiptFor")}</dt>
+                    <dd>{receipt.description}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t("receiptPaidTo")}</dt>
+                  <dd>{receipt.merchant}</dd>
+                </div>
+                <div>
+                  <dt>{t("receiptWhen")}</dt>
+                  <dd>
+                    <time dateTime={receipt.paid_at}>{formatReceiptTime(receipt.paid_at, locale)}</time>
+                  </dd>
+                </div>
+                {receipt.reference && (
+                  <div>
+                    <dt>{t("receiptReference")}</dt>
+                    <dd className="mono">{receipt.reference}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t("receiptTransaction")}</dt>
+                  <dd className="mono" title={receipt.tx_hash}>
+                    {shortHash(receipt.tx_hash)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("receiptNetwork")}</dt>
+                  <dd>{STELLAR_NETWORK === "public" ? t("networkPublic") : t("networkTestnet")}</dd>
+                </div>
+              </dl>
+            </section>
+            <a
+              className="primary receipt-action"
+              href={explorerTxUrl(receipt.tx_hash)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               {t("viewOnExplorer")}
             </a>
+            <p className="sub center">{t("receiptKeepHint")}</p>
+            <button type="button" className="secondary" onClick={handleMakeAnotherPayment}>
+              {t("makeAnotherPayment")}
+            </button>
           </div>
         )}
       </div>

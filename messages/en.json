@@ -38,6 +38,19 @@
     "stillWaiting": "We haven't seen your payment yet. If you sent it, it can take a few minutes. You don't need to pay again.",
     "checkAgain": "Check again",
     "linkClosed": "This payment link is no longer accepting payments. Ask the merchant for a new link.",
-    "payUriError": "We couldn't prepare the wallet payment. Refresh the page to try again."
+    "payUriError": "We couldn't prepare the wallet payment. Refresh the page to try again.",
+    "receiptReceived": "{merchant} received your payment.",
+    "receiptLabel": "Receipt",
+    "receiptFor": "For",
+    "receiptPaidTo": "Paid to",
+    "receiptWhen": "When",
+    "receiptReference": "Reference",
+    "receiptTransaction": "Transaction",
+    "receiptNetwork": "Network",
+    "networkTestnet": "Stellar testnet",
+    "networkPublic": "Stellar",
+    "receiptKeepHint": "Screenshot this screen to keep it as your receipt.",
+    "makeAnotherPayment": "Make another payment",
+    "announceConfirmed": "Payment Konfirmed. {merchant} received {amount}."
   }
 }

@@ -38,6 +38,19 @@
     "stillWaiting": "Ainda não vimos seu pagamento. Se você já enviou, pode levar alguns minutos. Não é preciso pagar novamente.",
     "checkAgain": "Verificar novamente",
     "linkClosed": "Este link de pagamento não aceita mais pagamentos. Peça um novo link ao comerciante.",
-    "payUriError": "Não foi possível preparar o pagamento pela carteira. Atualize a página para tentar novamente."
+    "payUriError": "Não foi possível preparar o pagamento pela carteira. Atualize a página para tentar novamente.",
+    "receiptReceived": "{merchant} recebeu seu pagamento.",
+    "receiptLabel": "Recibo",
+    "receiptFor": "Referente a",
+    "receiptPaidTo": "Pago a",
+    "receiptWhen": "Quando",
+    "receiptReference": "Referência",
+    "receiptTransaction": "Transação",
+    "receiptNetwork": "Rede",
+    "networkTestnet": "Stellar testnet",
+    "networkPublic": "Stellar",
+    "receiptKeepHint": "Faça uma captura desta tela para guardar como recibo.",
+    "makeAnotherPayment": "Fazer outro pagamento",
+    "announceConfirmed": "Pagamento confirmado. {merchant} recebeu {amount}."
   }
 }
