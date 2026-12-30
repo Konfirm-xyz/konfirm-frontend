@@ -301,6 +301,7 @@ function ActivityContent() {
             {Object.entries(totals).map(([asset, amount]) => (
               <div key={asset} className="balance">
                 <span className="balance-amount">{formatAmount(amount, asset)}</span>
+                {" "}
                 <span className="balance-label">received</span>
               </div>
             ))}
@@ -377,7 +378,7 @@ function ActivityContent() {
                 {expandedId === p.id && (
                   <div id={`payment-${p.id}`} className="payment-detail">
                     <div>
-                      <strong>From:</strong> {p.payer_address}
+                      <strong>From:</strong> <span className="mono break">{p.payer_address}</span>
                     </div>
                     {p.link_description && (
                       <div>

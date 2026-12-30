@@ -382,7 +382,6 @@ select:focus {
 }
 
 button {
-  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -398,6 +397,15 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Full width is for block CTAs (form submits, card actions) and unclassed
+   buttons, which is every place that relied on the old global
+   `button { width: 100% }`. Classed controls (chips, toggles, row buttons,
+   icon buttons) size to their content unless their own rule says otherwise.
+   :where() keeps this at element specificity so any class rule can override. */
+:where(button:not([class]), button.primary, button.secondary) {
+  width: 100%;
 }
 
 a.primary,
@@ -920,6 +928,160 @@ a.primary.receipt-action {
   text-align: center;
   padding: 60px 0;
   font-size: 15px;
+}
+
+/* /activity (dashboard markup) */
+.wrap .card {
+  max-width: none;
+}
+.wrap .nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wrap .nav-actions > a.secondary,
+.wrap .nav-actions > button.secondary {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.wrap .card-header h1 {
+  margin: 0;
+}
+.balances {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.balances .balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 24px;
+  font-size: 40px;
+}
+.balance-label {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-lo);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.chip-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.chip-active:hover {
+  color: var(--accent-ink);
+}
+.filters .select {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-hi);
+  font: inherit;
+  font-size: 13px;
+}
+.payment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.payment-row {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.payment-summary {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-hi);
+  text-align: left;
+  font-weight: 400;
+}
+.payment-summary:hover {
+  background: var(--surface-2);
+}
+.payment-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.payment-reason,
+.payment-time {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--text-lo);
+}
+.payment-detail {
+  display: grid;
+  gap: 4px;
+  padding: 0 16px 12px;
+  font-size: 13px;
+  color: var(--text-lo);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.badge-paid {
+  color: var(--success);
+}
+.badge-held,
+.badge-warn,
+.badge-disputed {
+  color: var(--warn);
+}
+.badge-refunded {
+  color: var(--text-lo);
+}
+.empty-first-run {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 40px 0;
+}
+.empty-first-run p {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--text-lo);
 }
 .payment {
   display: flex;
