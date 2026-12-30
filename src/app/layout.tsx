@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s · Konfirm",
     default: "Konfirm",
   },
-  description: "A non-custodial payment processor on Stellar.",
+  description: "Payment links on Stellar: your customer pays from their wallet, confirmed on-chain.",
   applicationName: "Konfirm",
   appleWebApp: {
     capable: true,

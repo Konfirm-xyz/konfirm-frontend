@@ -28,8 +28,8 @@ const MAP_NODES = [
     body: "Independently verified against Stellar's own network API before anything is marked paid.",
   },
   {
-    title: "Paid. Settled to your treasury",
-    body: "Through your own 2-of-3 multisig. Konfirm never holds the key alone.",
+    title: "Paid. In your wallet",
+    body: "The payment went straight to the Stellar address you signed up with. Konfirm records it; it doesn't hold it.",
   },
 ] as const;
 
@@ -124,27 +124,14 @@ export default async function RootPage() {
 
       <section className="hero">
         <div className="container">
-          <div className="hero-stats" data-reveal style={{ "--i": 0 } as CSSProperties}>
-            <div>
-              <b>2-of-3</b>
-              <span>multisig treasury on every payout</span>
-            </div>
-            <div>
-              <b>100%</b>
-              <span>of payments reconciled on-chain</span>
-            </div>
-            <div>
-              <b>$0</b>
-              <span>ever held by Konfirm</span>
-            </div>
-          </div>
           <div className="hero-row">
             <div className="hero-text">
               <h1 data-reveal style={{ "--i": 1 } as CSSProperties}>
-                Paid only when the ledger says so.
+                Payment links, paid from a Stellar wallet.
               </h1>
               <p className="lead" data-reveal style={{ "--i": 2 } as CSSProperties}>
-                Non-custodial payments on Stellar, verified on-chain before anything is marked paid.
+                Create a link and send it to your customer. They pay from their Stellar wallet, and the payment is
+                confirmed on the Stellar network in seconds, before we mark it paid.
               </p>
               <div className="hero-actions" data-reveal style={{ "--i": 3 } as CSSProperties}>
                 <Link href="/signup" className="btn">
@@ -155,7 +142,7 @@ export default async function RootPage() {
                 </Link>
               </div>
               <p className="hero-note" data-reveal style={{ "--i": 4 } as CSSProperties}>
-                No card, no custody, ever.
+                No card network. Your customer pays your Stellar address directly.
               </p>
             </div>
             <svg
@@ -217,19 +204,19 @@ export default async function RootPage() {
 
       <section className="proof">
         <div className="container">
-          <h2>Custody you can verify</h2>
+          <h2>Where the money goes</h2>
           <div className="stats">
             <div>
-              <b>2-of-3</b>
-              <span>Your treasury signs every payout. No single key controls it.</span>
+              <b>Direct</b>
+              <span>Your customer pays the Stellar address you signed up with. Konfirm doesn&apos;t hold it.</span>
             </div>
             <div>
-              <b>100%</b>
-              <span>Independently reconciled against Horizon before it&apos;s marked paid.</span>
+              <b>Checked</b>
+              <span>A payment is marked paid only after our reconciler finds it on Stellar&apos;s network.</span>
             </div>
             <div>
-              <b>$0</b>
-              <span>Funds settle straight to your own Stellar address, never Konfirm&apos;s.</span>
+              <b>Testnet</b>
+              <span>Konfirm runs on Stellar testnet today, so no real funds move yet.</span>
             </div>
           </div>
         </div>
@@ -262,7 +249,7 @@ export default async function RootPage() {
             <ul>
               <li>Accept XLM, USDC, or EURC on a payment link</li>
               <li>Customers pay with a SEP-7 wallet deep link they already know</li>
-              <li>Payouts settle straight to your own treasury</li>
+              <li>Payments arrive at your own Stellar address</li>
             </ul>
           </article>
           <article className="who-card">
@@ -278,20 +265,21 @@ export default async function RootPage() {
 
       <section className="faq" id="faq">
         <div className="container">
-          <h2>Questions worth asking before you integrate</h2>
+          <h2>Questions merchants ask</h2>
           <div className="faq-list">
             <details className="faq-item">
               <summary>Is Konfirm live with real funds?</summary>
               <p>
-                Not yet. Konfirm runs on Stellar testnet today: every flow on this page works end-to-end, just not
-                with mainnet funds.
+                Not yet. Konfirm runs on Stellar testnet today: payment links work end-to-end, just not with
+                mainnet funds.
               </p>
             </details>
             <details className="faq-item">
               <summary>Does Konfirm ever hold my money?</summary>
               <p>
-                No. Konfirm is non-custodial: payouts settle straight to your own Stellar address through a 2-of-3
-                multisig treasury contract, so no single key, including Konfirm&apos;s, can move funds alone.
+                Not for payment links. Your customer pays your Stellar address directly; Konfirm watches the
+                network and records the payment once it&apos;s confirmed. Konfirm also runs a separate treasury
+                contract, controlled by Konfirm&apos;s own signers, but payment-link funds don&apos;t pass through it.
               </p>
             </details>
             <details className="faq-item">
@@ -343,7 +331,7 @@ export default async function RootPage() {
       <footer className="letter-close">
         <div className="container">
           <p className="letter-close__mark">Konfirm</p>
-          <p className="letter-close__line">A non-custodial payment processor on Stellar.</p>
+          <p className="letter-close__line">Payment links on Stellar.</p>
           <nav aria-label="Footer">
             <Link href="/signup">Get started</Link>
             <Link href="/docs">Docs</Link>
