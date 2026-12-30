@@ -78,8 +78,16 @@ export default function NewPaymentPage() {
   const [copyAnnouncement, setCopyAnnouncement] = useState("");
   const [showResult, setShowResult] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<{ amountNum: number } | null>(null);
+  const [justSignedUp, setJustSignedUp] = useState(false);
   const inFlight = useRef(false);
   const draftRestored = useRef(false);
+
+  // Read ?welcome= after hydration (window.location, not useSearchParams, so
+  // this statically-rendered page needs no Suspense boundary).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time client-only read after hydration
+    setJustSignedUp(new URLSearchParams(window.location.search).get("welcome") === "verify-email");
+  }, []);
 
   // Restore any saved draft on mount (navigating away and back, or a
   // session-expiry re-login). sessionStorage only exists in the browser, so
@@ -298,6 +306,13 @@ export default function NewPaymentPage() {
             My links
           </Link>
         </div>
+
+        {justSignedUp && (
+          <div className="callout" role="status">
+            Account created. We sent you an email — open the link in it to verify your address. Meanwhile, create
+            your first payment link.
+          </div>
+        )}
 
         {!showResult ? (
           <form onSubmit={handleSubmit}>

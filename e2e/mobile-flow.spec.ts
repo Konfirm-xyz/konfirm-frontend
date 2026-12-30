@@ -144,8 +144,10 @@ test.describe("phone launch flow", () => {
     await expectNoHorizontalScroll(page);
     await expectTapTarget(page, page.getByRole("button", { name: "Create account" }));
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/activity\?welcome=verify-email/);
+    // First run lands on the create-link page, with the verify-email reminder.
+    await expect(page).toHaveURL(/\/new\?welcome=verify-email/);
     await expect(page.getByText(/open the link in it to verify/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Request a payment" })).toBeVisible();
     await expectNoHorizontalScroll(page);
 
     // Log out of the mock and log back in through /login with a return path.
@@ -187,7 +189,8 @@ test.describe("phone launch flow", () => {
 
     // /activity renders
     await page.goto("/activity");
-    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Create a payment link" })).toBeVisible();
     await expectNoHorizontalScroll(page);
 
     // Payer opens the link on a phone

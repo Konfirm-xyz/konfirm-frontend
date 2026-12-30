@@ -7,6 +7,8 @@ import PasswordInput from "@/components/PasswordInput";
 import { apiFetch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 
+const SIGNUP_REDIRECT = "/new?welcome=verify-email";
+
 type SignupField = "name" | "email" | "password" | "address";
 type SignupFieldErrors = Partial<Record<SignupField, string>>;
 
@@ -93,8 +95,10 @@ function SignupForm() {
       if (!result.ok) {
         throw new Error(result.message || "Check your details — something in that form was not right.");
       }
-      // New accounts are 'pending' until the emailed link (/verify-email) is opened.
-      router.push("/activity?welcome=verify-email");
+      // New accounts are 'pending' until the emailed link (/verify-email) is
+      // opened. First run goes straight to creating a link (the one thing a
+      // new merchant came to do); /new shows the verify-email reminder.
+      router.push(SIGNUP_REDIRECT);
     } catch (err) {
       reportError("signup", err);
       setStatus(err instanceof Error ? err.message : "Could not create your account. Please try again.");

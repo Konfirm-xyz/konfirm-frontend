@@ -72,7 +72,7 @@ test.describe("live testnet: phone merchant → phone payer → Konfirmed", () =
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByLabel("Your Stellar payout address").fill(merchantAddress);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/activity\?welcome=verify-email/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/new\?welcome=verify-email/, { timeout: 20_000 });
     t.signed_up = Date.now();
 
     // Verify email with the real token from the real mail

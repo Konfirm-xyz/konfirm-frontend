@@ -95,6 +95,9 @@ function ActivityContent() {
   const [now, setNow] = useState<number | null>(null);
   const [logoutError, setLogoutError] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  // True once the first payments fetch has answered, so the first-run empty
+  // state never flashes before we know whether there are payments.
+  const [loaded, setLoaded] = useState(false);
   const consecutiveFailures = useRef(0);
 
   const poll = useCallback(async () => {
@@ -121,6 +124,7 @@ function ActivityContent() {
       setPayments(paymentsBody);
       setPending(Boolean(pendingBody.pending));
       setNow(Date.now());
+      setLoaded(true);
       consecutiveFailures.current = 0;
       setPollError(false);
     } catch {
@@ -284,7 +288,7 @@ function ActivityContent() {
 
       <div className="card">
         <div className="card-header">
-          <h2>Activity</h2>
+          <h1>Activity</h1>
           {pollError && (
             <span className="badge badge-warn" role="status">
               Live updates paused — reconnecting…
@@ -303,36 +307,53 @@ function ActivityContent() {
           </div>
         )}
 
-        <div className="filters">
-          <div role="group" aria-label="Filter by status" style={{ display: "contents" }}>
-            {STATUS_FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                aria-pressed={statusFilter === f.value}
-                className={`chip ${statusFilter === f.value ? "chip-active" : ""}`}
-                onClick={() => setStatusFilter(f.value)}
-              >
-                {f.label}
-              </button>
-            ))}
+        {payments.length > 0 && (
+          <div className="filters">
+            <div role="group" aria-label="Filter by status" style={{ display: "contents" }}>
+              {STATUS_FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={statusFilter === f.value}
+                  className={`chip ${statusFilter === f.value ? "chip-active" : ""}`}
+                  onClick={() => setStatusFilter(f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <select
+              className="select"
+              aria-label="Date range"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value as DateRangePreset)}
+            >
+              {DATE_RANGE_FILTERS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
           </div>
-          <select
-            className="select"
-            aria-label="Date range"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value as DateRangePreset)}
-          >
-            {DATE_RANGE_FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        )}
 
-        {filteredPayments.length === 0 ? (
-          <div className="empty">No payments yet.</div>
+        {payments.length === 0 ? (
+          loaded || !hasAddress ? (
+            <div className="empty empty-first-run">
+              <p>No payments yet. Create a payment link, send it to your customer, and their payment shows up here.</p>
+              {showNav && (
+                <Link href="/new" className="primary">
+                  Create a payment link
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="empty" role="status">
+              Loading payments…
+            </div>
+          )
+        ) : filteredPayments.length === 0 ? (
+          <div className="empty">No payments match these filters.</div>
         ) : (
           <ul className="payment-list">
             {filteredPayments.map((p) => (
