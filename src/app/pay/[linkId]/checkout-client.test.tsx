@@ -229,6 +229,49 @@ describe("CheckoutClient (phone-first)", () => {
       expect(sessionStorage.getItem(`konfirm:muxed_id:${LINK_ID}`)).toBeNull();
     });
 
+    // GET /sessions/:muxed's amount_usdc is the USD equivalent (payments.amount_usdc
+    // = leg × fx_rate_to_usd), not asset units, so it must never be printed
+    // next to the asset code: 1.25 XLM would read "0.40 XLM".
+    it("shows the asset amount the link asked for, not the session's USD-equivalent amount_usdc", async () => {
+      let confirmed = false;
+      mockBackend({
+        link: { amount_usdc: "1.2500000", currency: "XLM" },
+        payUri: () => json({ uri: PAY_URI.replace("amount=12.5", "amount=1.25").replace("asset_code=USDC", "asset_code=XLM") }),
+        session: () =>
+          json(
+            confirmed
+              ? { confirmed: true, payment: { tx_hash: TX, amount_usdc: "0.4000000", asset_code: "XLM" } }
+              : { confirmed: false, payment: null },
+          ),
+      });
+      await renderCheckout();
+      await screen.findByRole("link", { name: "Pay with wallet" });
+      confirmed = true;
+      await screen.findByRole("heading", { level: 1, name: "Konfirmed" }, { timeout: 5000 });
+      expect(screen.getByText(/^1\.25(00000)? XLM$/)).toBeInTheDocument();
+      expect(screen.queryByText(/0\.40/)).toBeNull();
+    });
+
+    it("reports a matched payment whose asset differs from the link's", async () => {
+      let confirmed = false;
+      mockBackend({
+        session: () =>
+          json(
+            confirmed
+              ? { confirmed: true, payment: { tx_hash: TX, amount_usdc: "12.5000000", asset_code: "XLM" } }
+              : { confirmed: false, payment: null },
+          ),
+      });
+      await renderCheckout();
+      await screen.findByRole("link", { name: "Pay with wallet" });
+      confirmed = true;
+      await screen.findByRole("heading", { level: 1, name: "Konfirmed" }, { timeout: 5000 });
+      expect(console.error).toHaveBeenCalledWith(
+        "[konfirm] checkout: receipt asset differs from the link:",
+        expect.objectContaining({ link: "USDC", payment: "XLM" }),
+      );
+    });
+
     it("keeps the receipt across a reload when the link has an empty description", async () => {
       let confirmed = false;
       mockBackend({

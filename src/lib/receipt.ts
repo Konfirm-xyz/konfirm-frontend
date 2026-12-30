@@ -4,13 +4,17 @@
  * of a fresh "Pay with wallet" button for the same reusable link — which
  * invites paying twice.
  *
- * Display-only: it is written from what the backend reported for the payer's
- * own session and is never used to decide that a payment succeeded.
+ * Display-only, and never used to decide that a payment succeeded. The tx
+ * hash and time come from the backend's answer for the payer's own session.
+ * The amount, asset, payee and description come from the link the payer
+ * was asked to pay, because the session endpoint's amount_usdc is a USD
+ * equivalent rather than asset units. The reference is the SEP-7 memo, or
+ * the session's muxed id on the Freighter path.
  */
 
 export interface Receipt {
   tx_hash: string;
-  /** Exact decimal amount the payer was asked to pay (incl. any fee). */
+  /** Exact decimal amount the link asked for (incl. any fee), in `asset` units. */
   amount: string;
   /** Asset code (the link's currency). */
   asset: string;

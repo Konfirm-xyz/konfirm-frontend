@@ -57,6 +57,8 @@ interface ConfirmedPayment {
   muxed_id: string;
   /** When the payment landed, as the backend recorded it. */
   paid_at?: string;
+  /** The matched payment's asset, as the backend recorded it. */
+  asset_code?: string;
 }
 
 type Phase = "loading" | "notFound" | "unavailable" | "closed" | "ready" | "confirmed";
@@ -142,6 +144,14 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     }
     const link = linkRef.current;
     const fee = link?.fee_usdc && !/^0*(\.0*)?$/.test(link.fee_usdc) ? link.fee_usdc : null;
+    // The amount is the link's (plus fee): the session endpoint's amount_usdc
+    // is a USD equivalent (leg × fx_rate_to_usd), not asset units, so it
+    // can't be printed next to an asset code. The reconciler only matches a
+    // payment in the link's asset, so a different asset here is a bug worth
+    // hearing about, not something to show the payer.
+    if (link && payment.asset_code && payment.asset_code.toUpperCase() !== link.currency.toUpperCase()) {
+      reportError("checkout: receipt asset differs from the link", { link: link.currency, payment: payment.asset_code });
+    }
     const paidAt = payment.paid_at && !Number.isNaN(new Date(payment.paid_at).getTime()) ? payment.paid_at : null;
     const next: Receipt = {
       tx_hash: payment.tx_hash,
@@ -206,14 +216,17 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
           `${API_BASE}/links/${encodeURIComponent(pollLinkId)}/sessions/${encodeURIComponent(muxedId)}`,
         );
         if (res.ok) {
-          const body: { confirmed: boolean; payment: { tx_hash: string; created_at?: string } | null } =
-            await res.json();
+          const body: {
+            confirmed: boolean;
+            payment: { tx_hash: string; created_at?: string; asset_code?: string } | null;
+          } = await res.json();
           if (cancelledRef.current || gen !== sessionGen.current) return null;
           if (body.confirmed && body.payment) {
             return {
               tx_hash: body.payment.tx_hash,
               muxed_id: muxedId,
               paid_at: typeof body.payment.created_at === "string" ? body.payment.created_at : undefined,
+              asset_code: typeof body.payment.asset_code === "string" ? body.payment.asset_code : undefined,
             };
           }
         }
