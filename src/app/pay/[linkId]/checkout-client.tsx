@@ -171,6 +171,10 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     watching.current = false;
     sharedMuxedId.current = null;
     memoRef.current = null;
+    // A Freighter connect still waiting from the old session bails on its
+    // own (see handleConnect); the new session gets a usable button now.
+    connectInFlight.current = false;
+    setConnecting(false);
     setReceipt(null);
     setPayRequest(null);
     setPayUriFailure(null);
@@ -262,12 +266,12 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   // validated against the link before use; a link with a platform fee can't
   // be expressed as one SEP-7 payment, so the backend refuses it and only the
   // prepared-transaction (Freighter) path remains.
-  async function setupWalletPayment(muxedId: string, link: LinkData) {
+  async function setupWalletPayment(muxedId: string, link: LinkData, isStale: () => boolean) {
     try {
       const query = new URLSearchParams({ linkId, muxed_id: muxedId });
       const res = await fetch(`${API_BASE}/payments/pay-uri?${query.toString()}`);
       const body = await res.json().catch(() => ({}));
-      if (cancelledRef.current) return;
+      if (isStale()) return;
       if (!res.ok) {
         const failure = classifyPayUriFailure(res.status, body.message);
         if (failure === "closed") {
@@ -287,13 +291,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       const qr = qrcode(0, "M");
       qr.addData(request.uri);
       qr.make();
-      if (cancelledRef.current) return;
+      if (isStale()) return;
       setQrSvg(qr.createSvgTag(5, 8));
       memoRef.current = request.memo;
       setPayRequest(request);
     } catch (err) {
+      if (isStale()) return;
       reportError("checkout: wallet payment setup failed", err);
-      if (cancelledRef.current) return;
       setPayUriFailure("error");
     }
   }
@@ -347,9 +351,16 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     if (connectInFlight.current) return;
     connectInFlight.current = true;
     setConnecting(true);
+    // "Make another payment" (or the other path landing this session) while
+    // a step below is awaiting makes this run stale: it must not prepare,
+    // sign or report anything into the session that replaced it.
+    const gen = sessionGen.current;
+    const superseded = () => cancelledRef.current || gen !== sessionGen.current;
+    const stale = () => superseded() || alreadyConfirmed.current;
     try {
       setStatusMsg(t("stageConnect"));
       const access = await freighterApi.requestAccess();
+      if (stale()) return;
       if (access.error) throw walletError(access.error);
       const payerAddress = access.address;
 
@@ -365,6 +376,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       const prepQuery = new URLSearchParams({ linkId, muxed_id: muxedId, payer: payerAddress });
       const prepRes = await fetch(`${API_BASE}/payments/prepare-tx?${prepQuery.toString()}`);
       const prep = await prepRes.json();
+      if (stale()) return;
       if (!prepRes.ok) throw new Error(prep.message || "could not prepare transaction");
 
       // The network is pinned at build time (src/lib/network.ts); the
@@ -380,18 +392,21 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       // it can't usefully give. Older wallets without this call just skip it.
       try {
         const net = await freighterApi.getNetworkDetails();
+        if (stale()) return;
         if (!net.error && net.networkPassphrase && net.networkPassphrase !== NETWORK_PASSPHRASE) {
           throw new Error(WRONG_NETWORK);
         }
       } catch (e) {
         if ((e as Error)?.message === WRONG_NETWORK) throw e;
       }
+      if (stale()) return;
 
       setStatusMsg(t("stageSign"));
       const signed = await freighterApi.signTransaction(prep.xdr, {
         networkPassphrase: NETWORK_PASSPHRASE,
         address: payerAddress,
       });
+      if (superseded()) return; // signed or not, this session is gone
       if (signed.error) throw walletError(signed.error);
 
       setStatusMsg(t("stageSend"));
@@ -404,6 +419,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
         body: `tx=${encodeURIComponent(signed.signedTxXdr)}`,
       });
       const submitResult = await submitRes.json();
+      if (superseded()) return;
       if (!submitRes.ok) {
         const codes = submitResult.extras?.result_codes;
         throw new Error(codes ? JSON.stringify(codes) : submitResult.title || "submission failed");
@@ -414,18 +430,24 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       // the transaction is already in a ledger, so this is just waiting on
       // our own reconciler to notice, typically a few seconds.
       const result = await pollForConfirmation(linkId, muxedId, 40, POLL_INTERVAL_MS);
+      if (superseded()) return;
 
       if (result) {
         showSuccess(result);
-      } else {
+      } else if (!alreadyConfirmed.current) {
+        // (If the other path already landed this session, the receipt is up.)
         setStatusMsg(t("pendingConfirmation"), true);
       }
     } catch (err) {
       console.error("[konfirm checkout]", err);
+      if (superseded()) return;
       setStatusMsg(friendlyMessage(err), true);
     } finally {
-      connectInFlight.current = false;
-      setConnecting(false);
+      // A superseded run must not release the new session's double-tap guard.
+      if (!superseded()) {
+        connectInFlight.current = false;
+        setConnecting(false);
+      }
     }
   }
 
@@ -454,6 +476,11 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     // may already be in flight (scanned, signed, or even submitted) against
     // the old muxed_id.
     const storageKey = `konfirm:muxed_id:${linkId}`;
+    // Per-run fence: the shared cancelledRef is reset by the next run, so a
+    // still-awaiting older run checks its own generation instead.
+    sessionGen.current += 1;
+    const runGen = sessionGen.current;
+    const isStale = () => cancelled || runGen !== sessionGen.current;
 
     async function init() {
       // Already paid in this tab: show that receipt, not a new checkout.
@@ -499,11 +526,13 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
         if (existing) {
           sharedMuxedId.current = existing;
         } else {
-          sharedMuxedId.current = await reserveSessionWithRetry();
-          sessionStorage.setItem(storageKey, sharedMuxedId.current);
+          const reserved = await reserveSessionWithRetry();
+          if (isStale()) return;
+          sharedMuxedId.current = reserved;
+          sessionStorage.setItem(storageKey, reserved);
         }
       } catch (err) {
-        if (cancelled) return;
+        if (isStale()) return;
         if ((err as { status?: number }).status === 400) {
           setPhase("closed");
           return;
@@ -513,8 +542,9 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
         setPayUriFailure("error");
         return;
       }
-      if (cancelled) return;
-      await setupWalletPayment(sharedMuxedId.current, data);
+      if (isStale()) return;
+      await setupWalletPayment(sharedMuxedId.current, data, isStale);
+      if (isStale()) return;
       startAmbientWatch();
     }
 

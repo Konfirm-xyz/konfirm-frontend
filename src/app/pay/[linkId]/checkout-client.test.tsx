@@ -471,6 +471,81 @@ describe("CheckoutClient (phone-first)", () => {
         expect(button).toBeDisabled();
         await act(async () => release({ address: "", error: { code: -4, message: "The user rejected this request." } }));
       });
+
+      // Paid by QR/phone while a Freighter connect was still waiting; then
+      // "Make another payment". The stale connect must not touch the new session.
+      it("a stale Freighter connect stops after 'Make another payment'", async () => {
+        let release!: (v: unknown) => void;
+        vi.mocked(freighterApi.requestAccess).mockReturnValue(new Promise((r) => (release = r)) as never);
+        let firstId: string | null = null;
+        let landed = false;
+        const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+          if (url.endsWith(`/links/${LINK_ID}/public`)) return json(LINK);
+          if (url.endsWith(`/links/${LINK_ID}/sessions`) && init?.method === "POST") {
+            firstId ??= JSON.parse(String(init.body)).muxed_id;
+            return json({}, 201);
+          }
+          if (url.includes("/payments/pay-uri")) return json({ uri: PAY_URI });
+          if (url.includes("/payments/prepare-tx")) return json({ xdr: "AAAA", network_passphrase: TESTNET });
+          if (url.includes(`/links/${LINK_ID}/sessions/`)) {
+            const paid = landed && firstId !== null && url.endsWith(`/sessions/${firstId}`);
+            return json(paid ? { confirmed: true, payment: { tx_hash: "abc123" } } : { confirmed: false, payment: null });
+          }
+          throw new Error(`unexpected fetch ${url}`);
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        await renderCheckout();
+        await pay(); // requestAccess now pending
+        landed = true; // paid from a phone meanwhile; the ambient watch sees it
+        await userEvent.click(await screen.findByRole("button", { name: "Make another payment" }, { timeout: 5000 }));
+        await screen.findByRole("button", { name: "Connect Freighter & Pay" });
+        await act(async () => release({ address: PAYER }));
+        await new Promise((r) => setTimeout(r, 50));
+        expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/payments/prepare-tx"))).toBe(false);
+        expect(freighterApi.signTransaction).not.toHaveBeenCalled();
+        expect(screen.queryByText("Preparing your payment…")).toBeNull();
+        expect(screen.getByRole("button", { name: "Connect Freighter & Pay" })).not.toBeDisabled();
+      });
+
+      // The first session's pay-uri is slow; the payer pays with Freighter,
+      // then starts another payment. The old pay-uri answer must not replace
+      // the new session's QR / wallet link / memo.
+      it("a stale init can't overwrite the new session's wallet link", async () => {
+        let releaseOld!: () => void;
+        const oldPayUri = new Promise<void>((r) => (releaseOld = r));
+        let firstId: string | null = null;
+        const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+          if (url.endsWith(`/links/${LINK_ID}/public`)) return json(LINK);
+          if (url.endsWith(`/links/${LINK_ID}/sessions`) && init?.method === "POST") {
+            firstId ??= JSON.parse(String(init.body)).muxed_id;
+            return json({}, 201);
+          }
+          if (url.includes("/payments/pay-uri")) {
+            const isOld = new URL(url, "http://x").searchParams.get("muxed_id") === firstId;
+            return isOld
+              ? oldPayUri.then(() => json({ uri: PAY_URI.replace("memo=42", "memo=111") }))
+              : json({ uri: PAY_URI.replace("memo=42", "memo=777") });
+          }
+          if (url.includes("/payments/prepare-tx")) return json({ xdr: "AAAA", network_passphrase: TESTNET });
+          if (url.includes("horizon")) return json({ hash: "h" });
+          if (url.includes(`/links/${LINK_ID}/sessions/`)) {
+            const paid = firstId !== null && url.endsWith(`/sessions/${firstId}`);
+            return json(paid ? { confirmed: true, payment: { tx_hash: "abc123" } } : { confirmed: false, payment: null });
+          }
+          throw new Error(`unexpected fetch ${url}`);
+        });
+        vi.stubGlobal("fetch", fetchMock);
+        await renderCheckout();
+        await pay();
+        await userEvent.click(await screen.findByRole("button", { name: "Make another payment" }, { timeout: 5000 }));
+        const link = await screen.findByRole("link", { name: "Pay with wallet" });
+        expect(link.getAttribute("href")).toContain("memo=777");
+        await act(async () => {
+          releaseOld();
+          await new Promise((r) => setTimeout(r, 50));
+        });
+        expect(screen.getByRole("link", { name: "Pay with wallet" }).getAttribute("href")).toContain("memo=777");
+      });
     });
   });
 });
