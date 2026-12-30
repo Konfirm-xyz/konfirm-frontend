@@ -21,6 +21,11 @@ export function walletError(e: unknown): Error {
 
 /** Thrown when the wallet is on a different Stellar network than this checkout. */
 export const WRONG_NETWORK = "wallet network mismatch";
+/**
+ * Thrown when the backend's prepared transaction is for a different network
+ * than this build is pinned to. Not the payer's fault; we never sign it.
+ */
+export const BACKEND_NETWORK_MISMATCH = "prepared transaction network mismatch";
 
 function networkName(network: StellarNetwork): string {
   return network === "public" ? "Mainnet (Public)" : "Testnet";
@@ -41,6 +46,9 @@ export function friendlyMessage(err: unknown, network: StellarNetwork = STELLAR_
     "pay-what-you-want links need an amount",
   ];
   if (knownSafe.some((s) => lower.includes(s))) return msg;
+  if (lower.includes(BACKEND_NETWORK_MISMATCH)) {
+    return `This checkout isn't set up for Stellar ${networkName(network)} right now, so we stopped before asking for a signature. Nothing was sent. Please try again later.`;
+  }
   // Horizon result codes (op_* / tx_*), surfaced from a failed submission.
   if (/op_underfunded|tx_insufficient_balance|op_low_reserve/.test(lower)) {
     return "Your wallet doesn't have enough balance for this payment and its network fee. Add funds, then try again.";

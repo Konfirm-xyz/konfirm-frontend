@@ -13,6 +13,7 @@ import {
   linkClosed,
   parsePayUri,
   randomMuxedId,
+  BACKEND_NETWORK_MISMATCH,
   walletError,
   WRONG_NETWORK,
   type PayRequest,
@@ -21,7 +22,7 @@ import {
 import { explorerTxUrl } from "@/lib/stellar-explorer";
 import { reportError } from "@/lib/report-error";
 import { formatAmount } from "@/lib/format";
-import { STELLAR_NETWORK } from "@/lib/network";
+import { NETWORK_PASSPHRASE, STELLAR_NETWORK } from "@/lib/network";
 import {
   clearReceipt,
   formatReceiptTime,
@@ -366,11 +367,20 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       const prep = await prepRes.json();
       if (!prepRes.ok) throw new Error(prep.message || "could not prepare transaction");
 
+      // The network is pinned at build time (src/lib/network.ts); the
+      // backend never decides it. A prepared transaction for any other
+      // network is refused before the wallet is even asked.
+      if (prep.network_passphrase !== NETWORK_PASSPHRASE) {
+        reportError("checkout: prepared transaction is for another network", {
+          expected: STELLAR_NETWORK,
+        });
+        throw new Error(BACKEND_NETWORK_MISMATCH);
+      }
       // Catch a wallet on the other network before asking for a signature
       // it can't usefully give. Older wallets without this call just skip it.
       try {
         const net = await freighterApi.getNetworkDetails();
-        if (!net.error && net.networkPassphrase && net.networkPassphrase !== prep.network_passphrase) {
+        if (!net.error && net.networkPassphrase && net.networkPassphrase !== NETWORK_PASSPHRASE) {
           throw new Error(WRONG_NETWORK);
         }
       } catch (e) {
@@ -379,7 +389,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
 
       setStatusMsg(t("stageSign"));
       const signed = await freighterApi.signTransaction(prep.xdr, {
-        networkPassphrase: prep.network_passphrase,
+        networkPassphrase: NETWORK_PASSPHRASE,
         address: payerAddress,
       });
       if (signed.error) throw walletError(signed.error);

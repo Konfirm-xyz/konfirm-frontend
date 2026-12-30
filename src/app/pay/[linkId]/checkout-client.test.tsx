@@ -370,10 +370,10 @@ describe("CheckoutClient (phone-first)", () => {
       const TESTNET = "Test SDF Network ; September 2015";
       const PUBLIC = "Public Global Stellar Network ; September 2015";
 
-      function freighterBackend(horizon?: () => Promise<Response>) {
+      function freighterBackend(horizon?: () => Promise<Response>, prepPassphrase = TESTNET) {
         const base = mockBackend();
         const wrapped = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-          if (url.includes("/payments/prepare-tx")) return json({ xdr: "AAAA", network_passphrase: TESTNET });
+          if (url.includes("/payments/prepare-tx")) return json({ xdr: "AAAA", network_passphrase: prepPassphrase });
           if (url.includes("horizon")) return horizon ? horizon() : json({ hash: "h" });
           return base(url, init);
         });
@@ -410,6 +410,32 @@ describe("CheckoutClient (phone-first)", () => {
         await renderCheckout();
         await pay();
         expect(await screen.findByText(/Switch it to Testnet/)).toBeInTheDocument();
+        expect(freighterApi.signTransaction).not.toHaveBeenCalled();
+      });
+
+      it("signs with the build-pinned network passphrase", async () => {
+        freighterBackend();
+        await renderCheckout();
+        await pay();
+        await vi.waitFor(() => expect(freighterApi.signTransaction).toHaveBeenCalled());
+        expect(vi.mocked(freighterApi.signTransaction).mock.calls[0][1]).toMatchObject({ networkPassphrase: TESTNET });
+      });
+
+      it("refuses to sign when the backend's transaction is for another network, even if the wallet agrees with it", async () => {
+        vi.mocked(freighterApi.getNetworkDetails).mockResolvedValue({ networkPassphrase: PUBLIC } as never);
+        freighterBackend(undefined, PUBLIC);
+        await renderCheckout();
+        await pay();
+        expect(await screen.findByText(/isn't set up for Stellar Testnet/)).toBeInTheDocument();
+        expect(freighterApi.signTransaction).not.toHaveBeenCalled();
+      });
+
+      it("refuses to sign when the backend is on another network and the wallet is on the right one", async () => {
+        freighterBackend(undefined, PUBLIC);
+        await renderCheckout();
+        await pay();
+        expect(await screen.findByText(/isn't set up for Stellar Testnet/)).toBeInTheDocument();
+        expect(screen.queryByText(/Your wallet is on a different/)).toBeNull();
         expect(freighterApi.signTransaction).not.toHaveBeenCalled();
       });
 

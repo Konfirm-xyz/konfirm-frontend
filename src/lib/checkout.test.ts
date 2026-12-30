@@ -4,6 +4,7 @@ import {
   classifyLinkLoadFailure,
   classifyPayUriFailure,
   friendlyMessage,
+  BACKEND_NETWORK_MISMATCH,
   walletError,
   WRONG_NETWORK,
   linkClosed,
@@ -150,6 +151,12 @@ describe("friendlyMessage: wallet and Horizon errors", () => {
     expect(friendlyMessage(new Error(WRONG_NETWORK), "testnet")).toMatch(/Switch it to Testnet/);
     expect(friendlyMessage(new Error(WRONG_NETWORK), "public")).toMatch(/Switch it to Mainnet/);
     expect(friendlyMessage(horizon([], "tx_bad_auth"), "testnet")).toMatch(/different Stellar network/);
+  });
+
+  it("names the right network when the backend's transaction is for another one", () => {
+    expect(friendlyMessage(new Error(BACKEND_NETWORK_MISMATCH), "testnet")).toMatch(/isn't set up for Stellar Testnet/);
+    expect(friendlyMessage(new Error(BACKEND_NETWORK_MISMATCH), "public")).toMatch(/isn't set up for Stellar Mainnet/);
+    expect(friendlyMessage(new Error(BACKEND_NETWORK_MISMATCH))).not.toMatch(/your wallet/i);
   });
 
   it("maps a stale sequence to a plain retry", () => {
