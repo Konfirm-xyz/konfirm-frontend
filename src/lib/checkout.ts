@@ -4,11 +4,34 @@
  * React or stubbing Freighter/fetch.
  */
 
+import { STELLAR_NETWORK, type StellarNetwork } from "./network";
+
+/**
+ * Turns whatever a wallet call returned as its error into an Error. Freighter
+ * (v6) returns `{ code, message }` objects, not strings; `new Error(obj)`
+ * would read "[object Object]" and no mapping below would ever match.
+ */
+export function walletError(e: unknown): Error {
+  if (e instanceof Error) return e;
+  if (e && typeof e === "object" && typeof (e as { message?: unknown }).message === "string") {
+    return new Error((e as { message: string }).message);
+  }
+  return new Error(typeof e === "string" ? e : "wallet error");
+}
+
+/** Thrown when the wallet is on a different Stellar network than this checkout. */
+export const WRONG_NETWORK = "wallet network mismatch";
+
+function networkName(network: StellarNetwork): string {
+  return network === "public" ? "Mainnet (Public)" : "Testnet";
+}
+
 // Every status line here is written for the person paying, not for whoever's
 // debugging this later — no "session," "reconciler," or "screening" ever
 // reaches this screen. Technical detail still goes to the console.
-export function friendlyMessage(err: unknown): string {
+export function friendlyMessage(err: unknown, network: StellarNetwork = STELLAR_NETWORK): string {
   const msg = String((err as Error)?.message || err || "");
+  const lower = msg.toLowerCase();
   const knownSafe = [
     "link is not active",
     "link has expired",
@@ -17,14 +40,45 @@ export function friendlyMessage(err: unknown): string {
     "this address is not permitted to pay",
     "pay-what-you-want links need an amount",
   ];
-  if (knownSafe.some((s) => msg.toLowerCase().includes(s))) return msg;
-  if (msg.toLowerCase().includes("declined") || msg.toLowerCase().includes("rejected")) {
+  if (knownSafe.some((s) => lower.includes(s))) return msg;
+  // Horizon result codes (op_* / tx_*), surfaced from a failed submission.
+  if (/op_underfunded|tx_insufficient_balance|op_low_reserve/.test(lower)) {
+    return "Your wallet doesn't have enough balance for this payment and its network fee. Add funds, then try again.";
+  }
+  if (/op_no_trust|op_src_no_trust|op_not_authorized|op_src_not_authorized|trustline/.test(lower)) {
+    return "Your wallet can't hold this asset yet. Add it (a trustline) in your wallet, then try again.";
+  }
+  if (
+    lower.includes(WRONG_NETWORK) ||
+    lower.includes("tx_bad_auth") ||
+    lower.includes("passphrase") ||
+    /wrong network|network mismatch|different network/.test(lower)
+  ) {
+    return `Your wallet is on a different Stellar network. Switch it to ${networkName(network)}, then try again.`;
+  }
+  if (lower.includes("tx_bad_seq")) {
+    return "Your wallet's transaction went out of date. Please try again.";
+  }
+  if (/declined|rejected|denied|cancel/.test(lower)) {
     return "You'll need to approve the payment in your wallet to continue.";
   }
-  if (msg.toLowerCase().includes("freighter") || msg.toLowerCase().includes("wallet")) {
+  if (lower.includes("freighter") || lower.includes("wallet")) {
     return "We couldn't connect to your wallet. Make sure Freighter is installed and unlocked, then try again.";
   }
   return "Something didn't go through on our end. Please try again.";
+}
+
+/** How a failed GET of the public link should be shown. */
+export type LinkLoadFailure = "notFound" | "unavailable";
+
+/**
+ * 404 (and other 4xx: a malformed id) means the link really isn't there.
+ * 5xx, 429 or no response at all is our outage, not a missing link: say so,
+ * and let the payer retry.
+ */
+export function classifyLinkLoadFailure(status: number | null): LinkLoadFailure {
+  if (status === null || status >= 500 || status === 429 || status === 408) return "unavailable";
+  return "notFound";
 }
 
 export function randomMuxedId(): string {

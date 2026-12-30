@@ -51,6 +51,11 @@
     "networkPublic": "Stellar",
     "receiptKeepHint": "Screenshot this screen to keep it as your receipt.",
     "makeAnotherPayment": "Make another payment",
-    "announceConfirmed": "Payment Konfirmed. {merchant} received {amount}."
+    "announceConfirmed": "Payment Konfirmed. {merchant} received {amount}.",
+    "testnetBadge": "Testnet",
+    "testnetBadgeHint": "Stellar test network: no real money moves.",
+    "unavailableTitle": "Konfirm is temporarily unavailable",
+    "unavailableDetail": "We couldn't load this checkout right now. The link is fine and you haven't been charged.",
+    "retry": "Try again"
   }
 }

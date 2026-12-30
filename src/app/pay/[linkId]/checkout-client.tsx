@@ -7,11 +7,14 @@ import { API_BASE } from "@/lib/api";
 import { useCheckoutMessages, useLocale } from "@/lib/i18n";
 import {
   addDecimals,
+  classifyLinkLoadFailure,
   classifyPayUriFailure,
   friendlyMessage,
   linkClosed,
   parsePayUri,
   randomMuxedId,
+  walletError,
+  WRONG_NETWORK,
   type PayRequest,
   type PayUriFailure,
 } from "@/lib/checkout";
@@ -55,7 +58,7 @@ interface ConfirmedPayment {
   paid_at?: string;
 }
 
-type Phase = "loading" | "notFound" | "closed" | "ready" | "confirmed";
+type Phase = "loading" | "notFound" | "unavailable" | "closed" | "ready" | "confirmed";
 type WatchState = "idle" | "waiting" | "stale";
 
 function isTouchDevice(): boolean {
@@ -319,6 +322,11 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     }, WALLET_OPEN_GRACE_MS);
   }
 
+  function handleRetryLoad() {
+    setPhase("loading");
+    setSessionNonce((n) => n + 1);
+  }
+
   function handleCheckAgain() {
     setWatch("waiting");
     startAmbientWatch();
@@ -341,7 +349,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     try {
       setStatusMsg(t("stageConnect"));
       const access = await freighterApi.requestAccess();
-      if (access.error) throw new Error(access.error);
+      if (access.error) throw walletError(access.error);
       const payerAddress = access.address;
 
       setStatusMsg(t("stagePrep"));
@@ -358,12 +366,23 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       const prep = await prepRes.json();
       if (!prepRes.ok) throw new Error(prep.message || "could not prepare transaction");
 
+      // Catch a wallet on the other network before asking for a signature
+      // it can't usefully give. Older wallets without this call just skip it.
+      try {
+        const net = await freighterApi.getNetworkDetails();
+        if (!net.error && net.networkPassphrase && net.networkPassphrase !== prep.network_passphrase) {
+          throw new Error(WRONG_NETWORK);
+        }
+      } catch (e) {
+        if ((e as Error)?.message === WRONG_NETWORK) throw e;
+      }
+
       setStatusMsg(t("stageSign"));
       const signed = await freighterApi.signTransaction(prep.xdr, {
         networkPassphrase: prep.network_passphrase,
         address: payerAddress,
       });
-      if (signed.error) throw new Error(signed.error);
+      if (signed.error) throw walletError(signed.error);
 
       setStatusMsg(t("stageSend"));
       // Raw Horizon REST call rather than the SDK's Server class — kept
@@ -438,15 +457,25 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
       try {
         res = await fetch(`${API_BASE}/links/${encodeURIComponent(linkId)}/public`);
       } catch {
-        if (!cancelled) setPhase("notFound");
+        // No response at all: our outage (or the payer's connection), not a
+        // missing link.
+        if (!cancelled) setPhase(classifyLinkLoadFailure(null));
         return;
       }
       if (cancelled) return;
       if (!res.ok) {
-        setPhase("notFound");
+        const failure = classifyLinkLoadFailure(res.status);
+        if (failure === "unavailable") reportError("checkout: link load failed", { status: res.status });
+        setPhase(failure);
         return;
       }
-      const data: LinkData = await res.json();
+      let data: LinkData;
+      try {
+        data = await res.json();
+      } catch {
+        if (!cancelled) setPhase("unavailable");
+        return;
+      }
       if (cancelled) return;
       linkRef.current = data;
       setLinkData(data);
@@ -536,8 +565,15 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
   return (
     <div className="page-center">
       <div className="card checkout-card">
-        <div className="brand" style={{ marginBottom: 24 }}>
-          <span className="mark">✓</span> Konfirm
+        <div className="brand checkout-brand" style={{ marginBottom: 24 }}>
+          <span>
+            <span className="mark">✓</span> Konfirm
+          </span>
+          {STELLAR_NETWORK === "testnet" && (
+            <span className="network-badge" title={t("testnetBadgeHint")}>
+              {t("testnetBadge")}
+            </span>
+          )}
         </div>
 
         <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
@@ -548,6 +584,15 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
         {phase === "notFound" && (
           <div role="alert">
             <h1 className="checkout-message">{t("notFound")}</h1>
+          </div>
+        )}
+        {phase === "unavailable" && (
+          <div role="alert">
+            <h1 className="checkout-message">{t("unavailableTitle")}</h1>
+            <p className="sub">{t("unavailableDetail")}</p>
+            <button type="button" className="primary" onClick={handleRetryLoad}>
+              {t("retry")}
+            </button>
           </div>
         )}
 

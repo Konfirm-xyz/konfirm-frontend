@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addDecimals,
+  classifyLinkLoadFailure,
   classifyPayUriFailure,
   friendlyMessage,
+  walletError,
+  WRONG_NETWORK,
   linkClosed,
   parsePayUri,
   randomMuxedId,
@@ -127,5 +130,69 @@ describe("linkClosed", () => {
     expect(linkClosed({ active: true, expires_at: "2000-01-01T00:00:00Z" })).toBe(true);
     expect(linkClosed({ active: true, expires_at: "2999-01-01T00:00:00Z" })).toBe(false);
     expect(linkClosed({})).toBe(false);
+  });
+});
+
+describe("friendlyMessage: wallet and Horizon errors", () => {
+  const horizon = (ops: string[], tx = "tx_failed") => new Error(JSON.stringify({ transaction: tx, operations: ops }));
+
+  it("maps an underfunded payment to insufficient balance", () => {
+    expect(friendlyMessage(horizon(["op_underfunded"]))).toMatch(/enough balance/);
+    expect(friendlyMessage(horizon([], "tx_insufficient_balance"))).toMatch(/enough balance/);
+  });
+
+  it("maps a missing trustline to adding the asset", () => {
+    expect(friendlyMessage(horizon(["op_no_trust"]))).toMatch(/trustline/);
+    expect(friendlyMessage(horizon(["op_src_no_trust"]))).toMatch(/trustline/);
+  });
+
+  it("maps a wrong-network wallet to switching networks, naming the right one", () => {
+    expect(friendlyMessage(new Error(WRONG_NETWORK), "testnet")).toMatch(/Switch it to Testnet/);
+    expect(friendlyMessage(new Error(WRONG_NETWORK), "public")).toMatch(/Switch it to Mainnet/);
+    expect(friendlyMessage(horizon([], "tx_bad_auth"), "testnet")).toMatch(/different Stellar network/);
+  });
+
+  it("maps a stale sequence to a plain retry", () => {
+    expect(friendlyMessage(horizon([], "tx_bad_seq"))).toMatch(/out of date/);
+  });
+
+  it("maps a user rejection to approving in the wallet", () => {
+    expect(friendlyMessage(new Error("The user rejected this request."))).toMatch(/approve the payment/);
+    expect(friendlyMessage(new Error("User declined access"))).toMatch(/approve the payment/);
+  });
+
+  it("never leaks raw result codes to the payer", () => {
+    for (const code of ["op_underfunded", "op_no_trust", "tx_bad_auth", "tx_bad_seq", "op_no_destination"]) {
+      expect(friendlyMessage(horizon([code]))).not.toMatch(/op_|tx_/);
+    }
+  });
+});
+
+describe("walletError", () => {
+  it("reads Freighter's { code, message } error objects", () => {
+    const e = walletError({ code: -4, message: "The user rejected this request." });
+    expect(e.message).toBe("The user rejected this request.");
+    expect(friendlyMessage(e)).toMatch(/approve the payment/);
+  });
+
+  it("handles strings, Errors and junk", () => {
+    expect(walletError("nope").message).toBe("nope");
+    const err = new Error("x");
+    expect(walletError(err)).toBe(err);
+    expect(walletError(42).message).toBe("wallet error");
+  });
+});
+
+describe("classifyLinkLoadFailure", () => {
+  it("treats 404 and other 4xx as not found", () => {
+    expect(classifyLinkLoadFailure(404)).toBe("notFound");
+    expect(classifyLinkLoadFailure(400)).toBe("notFound");
+  });
+
+  it("treats 5xx, 429 and no response as unavailable", () => {
+    expect(classifyLinkLoadFailure(500)).toBe("unavailable");
+    expect(classifyLinkLoadFailure(503)).toBe("unavailable");
+    expect(classifyLinkLoadFailure(429)).toBe("unavailable");
+    expect(classifyLinkLoadFailure(null)).toBe("unavailable");
   });
 });

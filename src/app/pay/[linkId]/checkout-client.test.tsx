@@ -8,6 +8,7 @@ vi.mock("@stellar/freighter-api", () => ({
     isConnected: vi.fn().mockResolvedValue({ isConnected: false }),
     requestAccess: vi.fn(),
     signTransaction: vi.fn(),
+    getNetworkDetails: vi.fn(),
   },
 }));
 
@@ -281,6 +282,151 @@ describe("CheckoutClient (phone-first)", () => {
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`/sessions/${OLD}`))).toBe(false);
       await new Promise((r) => setTimeout(r, 2300));
       expect(screen.queryByText("Konfirmed")).toBeNull();
+    });
+  });
+
+  describe("honest errors and network badge", () => {
+    it("shows a Testnet badge on a testnet build", async () => {
+      mockBackend();
+      await renderCheckout();
+      await screen.findByRole("link", { name: "Pay with wallet" });
+      expect(screen.getByText("Testnet")).toHaveClass("network-badge");
+    });
+
+    it("shows no Testnet badge on a public-network build", async () => {
+      vi.stubEnv("NEXT_PUBLIC_STELLAR_NETWORK", "public");
+      vi.resetModules();
+      try {
+        const { default: PublicCheckout } = await import("./checkout-client");
+        mockBackend();
+        const params = Promise.resolve({ linkId: LINK_ID });
+        await act(async () => {
+          render(
+            <Suspense fallback={null}>
+              <PublicCheckout params={params} />
+            </Suspense>,
+          );
+        });
+        await screen.findByRole("link", { name: "Pay with wallet" });
+        expect(screen.queryByText("Testnet")).toBeNull();
+      } finally {
+        vi.unstubAllEnvs();
+        vi.resetModules();
+      }
+    });
+
+    it("a 404 is 'not found', with no retry", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(() => json({ message: "link not found" }, 404)));
+      await renderCheckout();
+      expect(await screen.findByRole("heading", { level: 1, name: "This payment link could not be found." })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
+
+    it("a 503 is 'temporarily unavailable' with a Retry that reloads the link", async () => {
+      let up = false;
+      const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url.endsWith(`/links/${LINK_ID}/public`)) return up ? json(LINK) : json({ message: "down" }, 503);
+        if (url.endsWith(`/links/${LINK_ID}/sessions`) && init?.method === "POST") return json({}, 201);
+        if (url.includes("/payments/pay-uri")) return json({ uri: PAY_URI });
+        if (url.includes(`/links/${LINK_ID}/sessions/`)) return json({ confirmed: false, payment: null });
+        throw new Error(`unexpected fetch ${url}`);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      await renderCheckout();
+      expect(await screen.findByRole("heading", { level: 1, name: "Konfirm is temporarily unavailable" })).toBeInTheDocument();
+      expect(screen.queryByText("This payment link could not be found.")).toBeNull();
+      up = true;
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(await screen.findByRole("link", { name: "Pay with wallet" })).toBeInTheDocument();
+    });
+
+    it("a network error is 'temporarily unavailable', not 'not found'", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+      await renderCheckout();
+      expect(await screen.findByText("Konfirm is temporarily unavailable")).toBeInTheDocument();
+      expect(screen.queryByText("This payment link could not be found.")).toBeNull();
+    });
+
+    describe("Freighter path", () => {
+      const PAYER = "G" + "C".repeat(55);
+      const TESTNET = "Test SDF Network ; September 2015";
+      const PUBLIC = "Public Global Stellar Network ; September 2015";
+
+      function freighterBackend(horizon?: () => Promise<Response>) {
+        const base = mockBackend();
+        const wrapped = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+          if (url.includes("/payments/prepare-tx")) return json({ xdr: "AAAA", network_passphrase: TESTNET });
+          if (url.includes("horizon")) return horizon ? horizon() : json({ hash: "h" });
+          return base(url, init);
+        });
+        vi.stubGlobal("fetch", wrapped);
+        return wrapped;
+      }
+
+      beforeEach(() => {
+        setPointer(false);
+        vi.mocked(freighterApi.isConnected).mockResolvedValue({ isConnected: true } as never);
+        vi.mocked(freighterApi.requestAccess).mockResolvedValue({ address: PAYER } as never);
+        vi.mocked(freighterApi.getNetworkDetails).mockResolvedValue({ networkPassphrase: TESTNET } as never);
+        vi.mocked(freighterApi.signTransaction).mockResolvedValue({ signedTxXdr: "BBBB", signerAddress: PAYER } as never);
+      });
+
+      async function pay() {
+        await userEvent.click(await screen.findByRole("button", { name: "Connect Freighter & Pay" }));
+      }
+
+      it("user rejected (Freighter error object) → approve in your wallet", async () => {
+        vi.mocked(freighterApi.requestAccess).mockResolvedValue({
+          address: "",
+          error: { code: -4, message: "The user rejected this request." },
+        } as never);
+        freighterBackend();
+        await renderCheckout();
+        await pay();
+        expect(await screen.findByText(/approve the payment in your wallet/)).toBeInTheDocument();
+      });
+
+      it("wrong network → switch to Testnet, and never asks for a signature", async () => {
+        vi.mocked(freighterApi.getNetworkDetails).mockResolvedValue({ networkPassphrase: PUBLIC } as never);
+        freighterBackend();
+        await renderCheckout();
+        await pay();
+        expect(await screen.findByText(/Switch it to Testnet/)).toBeInTheDocument();
+        expect(freighterApi.signTransaction).not.toHaveBeenCalled();
+      });
+
+      it("insufficient balance from Horizon → plain balance message", async () => {
+        freighterBackend(() =>
+          json({ title: "Transaction Failed", extras: { result_codes: { transaction: "tx_failed", operations: ["op_underfunded"] } } }, 400),
+        );
+        await renderCheckout();
+        await pay();
+        expect(await screen.findByText(/enough balance/)).toBeInTheDocument();
+      });
+
+      it("missing trustline from Horizon → add the asset", async () => {
+        freighterBackend(() =>
+          json({ title: "Transaction Failed", extras: { result_codes: { transaction: "tx_failed", operations: ["op_no_trust"] } } }, 400),
+        );
+        await renderCheckout();
+        await pay();
+        expect(await screen.findByText(/trustline/)).toBeInTheDocument();
+      });
+
+      it("a double tap starts only one payment", async () => {
+        let release!: (v: unknown) => void;
+        vi.mocked(freighterApi.requestAccess).mockReturnValue(new Promise((r) => (release = r)) as never);
+        freighterBackend();
+        await renderCheckout();
+        const button = await screen.findByRole("button", { name: "Connect Freighter & Pay" });
+        await act(async () => {
+          button.click();
+          button.click();
+        });
+        expect(freighterApi.requestAccess).toHaveBeenCalledTimes(1);
+        expect(button).toBeDisabled();
+        await act(async () => release({ address: "", error: { code: -4, message: "The user rejected this request." } }));
+      });
     });
   });
 });

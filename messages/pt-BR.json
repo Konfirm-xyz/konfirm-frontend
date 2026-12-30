@@ -51,6 +51,11 @@
     "networkPublic": "Stellar",
     "receiptKeepHint": "Faça uma captura desta tela para guardar como recibo.",
     "makeAnotherPayment": "Fazer outro pagamento",
-    "announceConfirmed": "Pagamento confirmado. {merchant} recebeu {amount}."
+    "announceConfirmed": "Pagamento confirmado. {merchant} recebeu {amount}.",
+    "testnetBadge": "Testnet",
+    "testnetBadgeHint": "Rede de teste da Stellar: nenhum dinheiro real é movimentado.",
+    "unavailableTitle": "O Konfirm está temporariamente indisponível",
+    "unavailableDetail": "Não conseguimos carregar este checkout agora. O link está correto e nada foi cobrado.",
+    "retry": "Tentar novamente"
   }
 }
