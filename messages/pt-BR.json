@@ -55,7 +55,7 @@
     "testnetBadge": "Testnet",
     "testnetBadgeHint": "Rede de teste da Stellar: nenhum dinheiro real é movimentado.",
     "unavailableTitle": "O Konfirm está temporariamente indisponível",
-    "unavailableDetail": "Não conseguimos carregar este checkout agora. O link está correto e nada foi cobrado.",
+    "unavailableDetail": "Não conseguimos carregar este checkout agora. Se você já enviou um pagamento, não pague de novo — tente novamente em instantes para vê-lo.",
     "retry": "Tentar novamente"
   }
 }

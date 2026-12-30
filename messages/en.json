@@ -55,7 +55,7 @@
     "testnetBadge": "Testnet",
     "testnetBadgeHint": "Stellar test network: no real money moves.",
     "unavailableTitle": "Konfirm is temporarily unavailable",
-    "unavailableDetail": "We couldn't load this checkout right now. The link is fine and you haven't been charged.",
+    "unavailableDetail": "We couldn't load this checkout right now. If you already sent a payment, don't pay again — try again in a moment to see it.",
     "retry": "Try again"
   }
 }

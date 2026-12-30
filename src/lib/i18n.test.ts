@@ -11,6 +11,15 @@ describe("i18n checkout messages", () => {
     expect(ptBRKeys).toEqual(enKeys);
   });
 
+  // The outage screen can't know whether a payment already landed, so it must
+  // not promise "you haven't been charged"; it must steer away from paying twice.
+  it("outage copy makes no promise about charges and warns against paying again", () => {
+    expect(enMessages.checkout.unavailableDetail).not.toMatch(/charged|link is fine/i);
+    expect(enMessages.checkout.unavailableDetail).toMatch(/don't pay again/i);
+    expect(ptBRMessages.checkout.unavailableDetail).not.toMatch(/cobrad|link está correto/i);
+    expect(ptBRMessages.checkout.unavailableDetail).toMatch(/não pague de novo/i);
+  });
+
   afterEach(() => vi.unstubAllGlobals());
 
   it("falls back to the English string per-key when a locale is missing a key", async () => {
