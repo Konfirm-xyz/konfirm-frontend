@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { fontDisplay, fontText } from "./fonts";
 import RouteAnnouncer from "./RouteAnnouncer";
 import ThemeToggle from "./ThemeToggle";
 import SessionExpiryListener from "@/components/session-expiry-listener";
@@ -52,7 +53,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${fontDisplay.variable} ${fontText.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
