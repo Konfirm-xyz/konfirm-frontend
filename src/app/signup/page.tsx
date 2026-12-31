@@ -6,6 +6,7 @@ import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 import { apiFetch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
+import ThemeToggle from "@/app/ThemeToggle";
 
 const SIGNUP_REDIRECT = "/new?welcome=verify-email";
 
@@ -113,6 +114,7 @@ function SignupForm() {
       <div className="card">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
+          <ThemeToggle />
         </div>
         <h1 style={{ marginBottom: 22 }}>Create your account</h1>
         {referralCode && (

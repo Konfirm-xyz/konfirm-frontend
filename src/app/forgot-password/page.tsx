@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { apiPost } from "@/lib/api";
+import ThemeToggle from "@/app/ThemeToggle";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -36,6 +37,7 @@ export default function ForgotPasswordPage() {
       <div className="card narrow">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
+          <ThemeToggle />
         </div>
         <h1>Forgot password</h1>
         <p className="sub">Enter your email and we&apos;ll send you a reset link.</p>

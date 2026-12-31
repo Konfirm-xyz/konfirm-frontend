@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { fontDisplay, fontText } from "./fonts";
 import RouteAnnouncer from "./RouteAnnouncer";
-import ThemeToggle from "./ThemeToggle";
 import SessionExpiryListener from "@/components/session-expiry-listener";
 import { resolveMetadataBase } from "@/lib/base-url";
 
@@ -61,7 +60,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <RouteAnnouncer />
         <SessionExpiryListener />
         <main>{children}</main>
-        <ThemeToggle />
       </body>
     </html>
   );

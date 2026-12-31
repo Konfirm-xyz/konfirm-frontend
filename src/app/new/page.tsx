@@ -14,6 +14,7 @@ import {
   parseAmount,
   type Currency,
 } from "@/lib/amount";
+import ThemeToggle from "@/app/ThemeToggle";
 
 const RECENT_LINK_KEY = "konfirm:recentLink";
 const DRAFT_KEY = "konfirm:newPaymentDraft";
@@ -305,6 +306,7 @@ export default function NewPaymentPage() {
           <Link className="back" href="/links">
             My links
           </Link>
+          <ThemeToggle />
         </div>
 
         {justSignedUp && (

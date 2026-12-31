@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiPost } from "@/lib/api";
 import { broadcastLogout, useRequireAuth } from "@/lib/useAuth";
+import ThemeToggle from "@/app/ThemeToggle";
 
 interface Admin {
   name: string;
@@ -164,6 +165,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
         <div className="admin-sidebar-footer">
           {admin && <div className="hint">{admin.name}</div>}
+          <ThemeToggle />
           {logoutError && (
             <div className="hint" role="alert">
               {logoutError}

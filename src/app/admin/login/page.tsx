@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import PasswordInput from "@/components/PasswordInput";
 import { API_BASE } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
+import ThemeToggle from "@/app/ThemeToggle";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -41,6 +42,7 @@ export default function AdminLoginPage() {
       <div className="card narrow">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm Admin
+          <ThemeToggle />
         </div>
         <h1 style={{ marginBottom: 22 }}>Admin log in</h1>
         <form onSubmit={handleSubmit}>

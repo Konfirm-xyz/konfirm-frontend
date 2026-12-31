@@ -3,6 +3,7 @@
 // merchant API-key flow once it exists. No auth required — read-only, public.
 
 import Link from "next/link";
+import ThemeToggle from "@/app/ThemeToggle";
 
 export default function DocsPage() {
   return (
@@ -11,6 +12,7 @@ export default function DocsPage() {
         <div className="brand">
           <span className="mark">✓</span> Konfirm
         </div>
+        <ThemeToggle />
       </div>
 
       <h1>Developer docs</h1>

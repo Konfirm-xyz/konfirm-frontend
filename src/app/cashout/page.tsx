@@ -6,6 +6,7 @@ import { API_BASE } from "@/lib/api";
 import { useRequireAuth } from "@/lib/useAuth";
 import { reportError } from "@/lib/report-error";
 import { useBeforeUnload } from "@/lib/use-before-unload";
+import ThemeToggle from "@/app/ThemeToggle";
 
 type Currency = "XLM" | "USDC";
 type View = "form" | "progress" | "success";
@@ -318,6 +319,7 @@ export default function CashoutPage() {
           <Link className="back" href="/activity">
             ← Activity
           </Link>
+          <ThemeToggle />
         </div>
 
         {view === "form" && (

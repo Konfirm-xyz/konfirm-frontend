@@ -9,6 +9,7 @@ import { formatAmount } from "@/lib/format";
 import { isTerminalAuthFailure, shouldShowPollError } from "@/lib/poll";
 import FeeSettlement from "@/components/fee-settlement";
 import { receivedAmount } from "@/lib/payment-amount";
+import ThemeToggle from "@/app/ThemeToggle";
 
 type PaymentStatus = "paid" | "held" | "refunded" | "disputed";
 
@@ -233,10 +234,11 @@ function ActivityContent() {
   if (!resolved) {
     return (
       <div className="wrap">
-        <div className="header-row">
+        <div key="header" className="header-row">
           <div className="brand">
             <span className="mark">✓</span> Konfirm
           </div>
+          <ThemeToggle />
         </div>
         <div className="empty">Loading…</div>
       </div>
@@ -258,20 +260,23 @@ function ActivityContent() {
           Admin preview — viewing as merchant
         </div>
       )}
-      <div className="header-row">
+      <div key="header" className="header-row">
         <div className="brand">
           <span className="mark">✓</span> Konfirm
         </div>
-        {showNav && (
-          <div className="nav-actions">
-            <Link href="/links" className="secondary">
-              Payment links
-            </Link>
-            <button type="button" className="secondary" onClick={handleLogout} disabled={loggingOut}>
-              {loggingOut ? "Logging out…" : "Log out"}
-            </button>
-          </div>
-        )}
+        <div className="nav-actions">
+          {showNav && (
+            <>
+              <Link href="/links" className="secondary">
+                Payment links
+              </Link>
+              <button type="button" className="secondary" onClick={handleLogout} disabled={loggingOut}>
+                {loggingOut ? "Logging out…" : "Log out"}
+              </button>
+            </>
+          )}
+          <ThemeToggle />
+        </div>
       </div>
 
       {logoutError && (

@@ -140,29 +140,28 @@
   --warn: #fb923c;
 }
 
-.theme-toggle {
+/* Sits in each page's header. The doubled class outranks the generic
+   `.nav button` / `.admin-sidebar-footer button` rules around it. */
+.theme-toggle.theme-toggle {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
+  min-height: 44px;
+  padding: 0;
   border-radius: 999px;
-  border: none;
-  /* Deliberately the same high-contrast pairing as .btn-primary, not the
-     subtle --surface/--border/--text-lo chrome tokens -- a control that's
-     supposed to be always-discoverable can't use tokens tuned for quiet
-     background chrome. Verified visually in both themes, not assumed. */
-  background: var(--accent);
-  color: var(--accent-ink);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-hi);
   cursor: pointer;
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  z-index: 40;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
-.theme-toggle:hover {
-  opacity: 0.88;
+.theme-toggle.theme-toggle:hover {
+  border-color: var(--accent);
+}
+.brand .theme-toggle.theme-toggle {
+  margin-left: auto;
 }
 .theme-toggle svg {
   width: 20px;
@@ -878,6 +877,8 @@ a.primary.receipt-action {
 }
 .header-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
@@ -952,6 +953,19 @@ a.primary.receipt-action {
   margin: 0;
   padding: 8px 16px;
   font-size: 14px;
+}
+/* Keep brand, two buttons and the theme toggle on one row on phones: a
+   header that wraps only after auth resolves shifts the whole page. */
+@media (max-width: 480px) {
+  .header-row .nav,
+  .wrap .nav-actions {
+    gap: 6px;
+  }
+  .wrap .nav-actions > a.secondary,
+  .wrap .nav-actions > button.secondary {
+    padding: 8px;
+    font-size: 13px;
+  }
 }
 .card-header {
   display: flex;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { confirmEmailToken, plausibleToken, type VerifyOutcome } from "./verify-email";
+import ThemeToggle from "@/app/ThemeToggle";
 
 type ViewState = "verifying" | "missing" | VerifyOutcome;
 
@@ -70,6 +71,7 @@ function VerifyEmail() {
       <div className="card narrow">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
+          <ThemeToggle />
         </div>
         {!copy ? (
           <div role="status" aria-live="polite">

@@ -7,6 +7,7 @@ import PasswordInput from "@/components/PasswordInput";
 import { API_BASE, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { safeNextPath } from "@/lib/safe-redirect";
+import ThemeToggle from "@/app/ThemeToggle";
 
 type LoginField = "email" | "password";
 type LoginFieldErrors = Partial<Record<LoginField, string>>;
@@ -100,6 +101,7 @@ function LoginForm() {
       <div className="card">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
+          <ThemeToggle />
         </div>
         <h1 style={{ marginBottom: 22 }}>Log in</h1>
         {sessionExpired && (

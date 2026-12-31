@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 import { apiPost } from "@/lib/api";
+import ThemeToggle from "@/app/ThemeToggle";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -135,6 +136,7 @@ export default function ResetPasswordPage() {
       <div className="card narrow">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
+          <ThemeToggle />
         </div>
         <h1 style={{ marginBottom: 22 }}>Choose a new password</h1>
         <Suspense>

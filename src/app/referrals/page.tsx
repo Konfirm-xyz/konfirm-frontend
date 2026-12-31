@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import { formatAmount, maskEmail } from '@/lib/format';
+import ThemeToggle from "@/app/ThemeToggle";
 
 interface Referral {
   id: string;
@@ -143,6 +144,7 @@ export default function ReferralsPage() {
         <div className="nav">
           <Link href="/links">Links</Link>
           <Link href="/activity">Activity</Link>
+          <ThemeToggle />
         </div>
       </div>
       <h1>Referrals</h1>

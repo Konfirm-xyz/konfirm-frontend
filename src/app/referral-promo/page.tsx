@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ThemeToggle from "@/app/ThemeToggle";
 
 // Static public explainer for the referral promo mechanic. No auth required
 // — read-only, like /docs. Deliberately doesn't quote a specific fee rate,
@@ -17,6 +18,7 @@ export default function ReferralPromoPage() {
         <div className="brand">
           <span className="mark">✓</span> Konfirm
         </div>
+        <ThemeToggle />
       </div>
 
       <h1>Referral promo days</h1>

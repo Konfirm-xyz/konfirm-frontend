@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiGet, apiPost } from '@/lib/api';
 import { formatAmount } from '@/lib/format';
+import ThemeToggle from "@/app/ThemeToggle";
 
 // Shape returned by GET /links/mine (see links.service.ts's listForMerchant
 // query) — snake_case, amount_usdc as a string, no `url` (built client-side
@@ -120,6 +121,7 @@ export default function LinksPage() {
         <div className="nav">
           <Link href="/activity">Activity</Link>
           <Link href="/new">+ New payment</Link>
+          <ThemeToggle />
         </div>
       </div>
       <h1>My payment links</h1>

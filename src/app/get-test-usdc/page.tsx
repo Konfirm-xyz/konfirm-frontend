@@ -5,6 +5,7 @@ import { API_BASE } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { useBeforeUnload } from "@/lib/use-before-unload";
 import { isValidStellarAddress, parseAmount } from "@/lib/validate";
+import ThemeToggle from "@/app/ThemeToggle";
 
 type View = "step1" | "progress" | "step2" | "success";
 
@@ -213,6 +214,7 @@ export default function GetTestUsdcPage() {
       <div className="card">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
+          <ThemeToggle />
         </div>
         <h1>Get test USDC</h1>
         <p className="sub">For exercising checkout with a real wallet — not part of the merchant product.</p>
