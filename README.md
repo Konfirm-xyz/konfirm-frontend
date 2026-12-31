@@ -1,30 +1,50 @@
 # konfirm-frontend
 
-The customer- and merchant-facing pages for [Konfirm](https://github.com/Konfirm-xyz/konfirm-backend), a non-custodial payment processor on Stellar.
+**Konfirm** turns a price into a Stellar payment link. The customer opens it on their phone and pays from a Stellar wallet straight to the merchant's address, and the checkout says "Konfirmed" only after the backend's reconciler has found the payment on-chain. For freelancers, online sellers and small businesses that want to accept XLM, USDC or EURC without a processor holding their money. **Testnet beta, 0% fee for new merchants.**
 
-Sibling repos: [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) (the API this app calls, now a pure JSON API with no page-serving of its own) and [konfirm-contracts](https://github.com/Konfirm-xyz/konfirm-contracts) (Soroban contracts, not yet in the live request path).
+- **Live app:** https://konfirm-web-beta-production.up.railway.app
+- **Live API health:** https://konfirm-api-beta-production.up.railway.app/health
+- **Code:** this repo (web app) · [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) (API and Rust reconciler) · [konfirm-contracts](https://github.com/Konfirm-xyz/konfirm-contracts) (Soroban contracts). Use each repo's default `launch/*` branch; `main` is older.
 
-## Branch protection on `main`
+## Try it (about 2 minutes)
 
-`main` is protected so CI results actually gate merges. The settings live in GitHub (not in this repo), so they must be applied once by a maintainer with admin access:
+1. Open the live app, create an account with a **funded** testnet Stellar address (`G...`) that you control (fund it with [Friendbot](https://lab.stellar.org/account/fund)), and create an XLM link.
+2. Open the link and pay it from a wallet set to **Testnet**: "Pay with wallet" (SEP-7) or the QR code on a phone wallet, or the [Varial](https://www.freighter.app/) extension (formerly Freighter; the app's buttons still say Freighter) on desktop.
+3. The checkout changes to "Konfirmed", and the payment appears under `/activity`.
+
+No email arrives: the beta has no mail provider configured.
+
+## Verify on testnet
+
+| What | Evidence |
+|---|---|
+| A 1.25 XLM link payment made through the live web app (2026-12-31 UTC, ledger 6544654; checkout confirmed about 12 s after submit) | [`eb036f89…`](https://horizon-testnet.stellar.org/transactions/eb036f893f10d413b1970570e5dc835a0aa33a587e87f0927cbfef2f0a4d1460) |
+| 1.25 XLM link payments from end-to-end runs (local stack against testnet, 2026-12-29 UTC) | [`22f7a8c8…`](https://horizon-testnet.stellar.org/transactions/22f7a8c87197236f81ca66de8d270b72df4cc35e347195b674787b5de795c434), [`c02883dd…`](https://horizon-testnet.stellar.org/transactions/c02883dd17a0e48a9532e3ca82a8233cbfce06b64ea1c0684a54e6a3b026320c) |
+| Four Soroban contracts | IDs, deploy transactions and wasm hashes in [konfirm-contracts](https://github.com/Konfirm-xyz/konfirm-contracts#verify-on-testnet) |
+
+## Run it locally
+
+Needs Node.js 22+ and a running [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend#run-it-locally) (its README covers Postgres, the API and the reconciler).
 
 ```bash
-gh api -X PUT repos/Konfirm-xyz/konfirm-frontend/branches/main/protection \
-  -H "Accept: application/vnd.github+json" \
-  -f 'required_status_checks[strict]=true' \
-  -f 'required_status_checks[contexts][]=build' \
-  -f 'enforce_admins=false' \
-  -f 'required_pull_request_reviews[required_approving_review_count]=1' \
-  -f 'restrictions='
+npm ci
+BACKEND_URL=http://localhost:4001 npm run dev      # http://localhost:3000
+# or a production build:
+BACKEND_URL=http://localhost:4001 npm run build && npx next start
 ```
 
-This requires a pull request with at least one approval and a passing `build` check before anything lands on `main`. `enforce_admins=false` keeps an admin bypass available for hotfixes, matching the team's current direct-push workflow. Verify with:
+To look around without running a backend, set `BACKEND_URL=https://konfirm-api-beta-production.up.railway.app`.
 
-```bash
-gh api repos/Konfirm-xyz/konfirm-frontend/branches/main/protection
-```
+## Honest status
 
-A `200` response listing `build` under `required_status_checks.contexts` confirms the gate is active.
+- **Testnet only.** The desktop wallet path submits to testnet Horizon from the browser.
+- **Not tested on real devices:** iPhone Safari, and switching to a real wallet app and back. The automated end-to-end payment used a scripted payer.
+- **No email** in the beta, so verification and password-reset messages are not delivered.
+- The wallet prompts and the anchor's interactive popup are third-party UI that the e2e suite does not drive.
+- The landing, checkout and account flows are the focus of the beta; cash-out talks to Stellar's reference test anchor only.
+- CI runs on `main` and pull requests, not on pushes to `launch/*`.
+
+**Architecture:** the browser only talks to this Next.js app, which proxies `/api/backend/*` to the API ([details](#backend-for-frontend-bff-proxy)). The system view is in [How it works](https://github.com/Konfirm-xyz/konfirm-backend#how-it-works).
 
 ## Pages
 
@@ -38,7 +58,7 @@ A `200` response listing `build` under `required_status_checks.contexts` confirm
 | `/cashout` | `src/app/cashout/page.tsx` | Fiat off-ramp — real SEP-10/SEP-24 flow against Stellar's reference anchor |
 | `/forgot-password` | `src/app/forgot-password/page.tsx` | Requests a password-reset email. Gives the same reply whether or not the account exists |
 | `/reset-password` | `src/app/reset-password/page.tsx` | Sets a new password from the emailed link. Reached only with a `?token=` |
-| `/get-test-usdc` | `src/app/get-test-usdc/page.tsx` | Pulls test USDC from the reference anchor via Freighter, then forwards it to whatever wallet you're actually testing checkout with — not part of the merchant product. Needs the backend's `ENABLE_TESTNET_FAUCET=true`; off in production |
+| `/get-test-usdc` | `src/app/get-test-usdc/page.tsx` | Pulls test USDC from the reference anchor via Freighter, then forwards it to whatever wallet you're actually testing checkout with — not part of the merchant product. Needs the backend's `ENABLE_TESTNET_FAUCET=true` (off by default) |
 | `/referrals` | `src/app/referrals/page.tsx` | Merchant referral link, promo-rate status, and a table of referred merchants |
 | `/referral-promo` | `src/app/referral-promo/page.tsx` | Public referral promo page, linked from the landing footer |
 | `/links` | `src/app/links/page.tsx` | All payment links for the signed-in merchant — amount, description, active/inactive status, and creation date |
@@ -88,14 +108,7 @@ The browser never talks to the NestJS API directly. `next.config.mjs` rewrites e
 
 This keeps auth same-origin from the browser's point of view: no CORS, no `SameSite=None`, no HTTPS-in-dev requirement. `src/lib/api.ts` exports `API_BASE = "/api/backend"`, which every page's `fetch` calls use.
 
-## Running it locally
-
-```bash
-npm ci
-BACKEND_URL=http://localhost:4001 npm run dev
-```
-
-Requires [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) running separately. Paying a link needs a Stellar wallet: on a phone, any SEP-7 wallet (the checkout's "Pay with wallet" button / QR); on desktop, the QR or [Freighter](https://www.freighter.app/) set to Testnet.
+## Configuration
 
 | Variable | Required | Notes |
 |---|---|---|
@@ -112,12 +125,29 @@ Requires [konfirm-backend](https://github.com/Konfirm-xyz/konfirm-backend) runni
 
 ## Deployment
 
-[Vercel](https://vercel.com). Set `BACKEND_URL` to the deployed backend's public URL — without it every `/api/backend/*` call fails in production. See `.env.example`.
+The live beta runs on [Railway](https://railway.com): `BACKEND_URL` points at the API over Railway's private network. Without `BACKEND_URL` every `/api/backend/*` call fails in production. See `.env.example`.
 
-## Known limitations
+## Branch protection on `main`
 
-- **Testnet only.**
-- Freighter's signature prompt and the anchor's interactive popup are real third-party UI that the e2e suite does not drive; those stay manually tested.
+Branch protection is **not yet applied** (checked 2026-12-31). A maintainer with admin access applies it once:
+
+```bash
+gh api -X PUT repos/Konfirm-xyz/konfirm-frontend/branches/main/protection \
+  -H "Accept: application/vnd.github+json" \
+  -f 'required_status_checks[strict]=true' \
+  -f 'required_status_checks[contexts][]=build' \
+  -f 'enforce_admins=false' \
+  -f 'required_pull_request_reviews[required_approving_review_count]=1' \
+  -f 'restrictions='
+```
+
+This would require a pull request with at least one approval and a passing `build` check before anything lands on `main`. `enforce_admins=false` keeps an admin bypass available for hotfixes, matching the team's current direct-push workflow. Verify with:
+
+```bash
+gh api repos/Konfirm-xyz/konfirm-frontend/branches/main/protection
+```
+
+A `200` response listing `build` under `required_status_checks.contexts` would confirm the gate is active.
 
 ## License
 
