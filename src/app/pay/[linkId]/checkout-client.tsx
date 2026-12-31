@@ -59,7 +59,13 @@ interface ConfirmedPayment {
   paid_at?: string;
   /** The matched payment's asset, as the backend recorded it. */
   asset_code?: string;
+  /** What actually arrived, exactly, in asset_code units (backend net_amount). */
+  net_amount?: string;
 }
+
+// A non-negative decimal with at most 7 places (one stroop): the only shape
+// net_amount may take before it's printed on a receipt.
+const EXACT_AMOUNT = /^\d{1,12}(\.\d{1,7})?$/;
 
 type Phase = "loading" | "notFound" | "unavailable" | "closed" | "ready" | "confirmed";
 type WatchState = "idle" | "waiting" | "stale";
@@ -144,18 +150,22 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
     }
     const link = linkRef.current;
     const fee = link?.fee_usdc && !/^0*(\.0*)?$/.test(link.fee_usdc) ? link.fee_usdc : null;
-    // The amount is the link's (plus fee): the session endpoint's amount_usdc
-    // is a USD equivalent (leg × fx_rate_to_usd), not asset units, so it
-    // can't be printed next to an asset code. The reconciler only matches a
+    // The amount is what actually arrived (the session's net_amount, exact
+    // asset units) plus any fee, falling back to the link's amount for
+    // payments recorded before net_amount existed. Never amount_usdc: that
+    // is a USD equivalent (leg × fx_rate_to_usd), not asset units. The reconciler only matches a
     // payment in the link's asset, so a different asset here is a bug worth
     // hearing about, not something to show the payer.
     if (link && payment.asset_code && payment.asset_code.toUpperCase() !== link.currency.toUpperCase()) {
       reportError("checkout: receipt asset differs from the link", { link: link.currency, payment: payment.asset_code });
     }
+    const sameAsset = !payment.asset_code || (link && payment.asset_code.toUpperCase() === link.currency.toUpperCase());
+    const received = (l: NonNullable<typeof link>) =>
+      payment.net_amount && sameAsset && EXACT_AMOUNT.test(payment.net_amount) ? payment.net_amount : l.amount_usdc;
     const paidAt = payment.paid_at && !Number.isNaN(new Date(payment.paid_at).getTime()) ? payment.paid_at : null;
     const next: Receipt = {
       tx_hash: payment.tx_hash,
-      amount: link ? ((fee ? addDecimals(link.amount_usdc, fee) : null) ?? link.amount_usdc) : "0",
+      amount: link ? ((fee ? addDecimals(received(link), fee) : null) ?? received(link)) : "0",
       asset: link?.currency ?? "",
       merchant: link?.merchant_name ?? "",
       description: link?.description || null,
@@ -218,7 +228,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
         if (res.ok) {
           const body: {
             confirmed: boolean;
-            payment: { tx_hash: string; created_at?: string; asset_code?: string } | null;
+            payment: { tx_hash: string; created_at?: string; asset_code?: string; net_amount?: string | null } | null;
           } = await res.json();
           if (cancelledRef.current || gen !== sessionGen.current) return null;
           if (body.confirmed && body.payment) {
@@ -227,6 +237,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
               muxed_id: muxedId,
               paid_at: typeof body.payment.created_at === "string" ? body.payment.created_at : undefined,
               asset_code: typeof body.payment.asset_code === "string" ? body.payment.asset_code : undefined,
+              net_amount: typeof body.payment.net_amount === "string" ? body.payment.net_amount : undefined,
             };
           }
         }

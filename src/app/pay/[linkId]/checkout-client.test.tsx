@@ -252,6 +252,48 @@ describe("CheckoutClient (phone-first)", () => {
       expect(screen.queryByText(/0\.40/)).toBeNull();
     });
 
+    async function confirmWith(link: Record<string, unknown>, payment: Record<string, unknown>) {
+      let confirmed = false;
+      mockBackend({
+        link,
+        payUri: () => json({ uri: PAY_URI.replace("amount=12.5", "amount=1.25").replace("asset_code=USDC", "asset_code=XLM") }),
+        session: () => json(confirmed ? { confirmed: true, payment: { tx_hash: TX, ...payment } } : { confirmed: false, payment: null }),
+      });
+      await renderCheckout();
+      await screen.findByRole("link", { name: "Pay with wallet" });
+      confirmed = true;
+      await screen.findByRole("heading", { level: 1, name: "Konfirmed" }, { timeout: 5000 });
+      return JSON.parse(sessionStorage.getItem(`konfirm:receipt:${LINK_ID}`) ?? "null");
+    }
+
+    it("shows what actually arrived (net_amount), not what the link asked for", async () => {
+      const stored = await confirmWith(
+        { amount_usdc: "1.2500000", currency: "XLM" },
+        { amount_usdc: "0.3200000", net_amount: "1.0000000", asset_code: "XLM" },
+      );
+      expect(stored.amount).toBe("1.0000000");
+      expect(screen.getByText(/^1(\.0+)? XLM$/)).toBeInTheDocument();
+      expect(screen.queryByText(/^1\.25(00000)? XLM$/)).toBeNull();
+    });
+
+    it("adds the fee to net_amount for the total paid", async () => {
+      const stored = await confirmWith(
+        { amount_usdc: "1.2500000", currency: "XLM", fee_usdc: "0.0100000" },
+        { amount_usdc: "0.4000000", net_amount: "1.2500000", asset_code: "XLM" },
+      );
+      expect(stored.amount).toMatch(/^1\.260*$/);
+    });
+
+    it.each([
+      ["null", { net_amount: null, asset_code: "XLM" }],
+      ["exponent notation", { net_amount: "1e3", asset_code: "XLM" }],
+      ["finer than a stroop", { net_amount: "1.00000001", asset_code: "XLM" }],
+      ["another asset", { net_amount: "9.0000000", asset_code: "USDC" }],
+    ])("falls back to the link amount when net_amount is %s", async (_label, payment) => {
+      const stored = await confirmWith({ amount_usdc: "1.2500000", currency: "XLM" }, payment);
+      expect(stored.amount).toBe("1.2500000");
+    });
+
     it("reports a matched payment whose asset differs from the link's", async () => {
       let confirmed = false;
       mockBackend({
