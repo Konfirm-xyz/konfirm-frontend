@@ -447,6 +447,26 @@ a.secondary {
   margin-top: 10px;
 }
 
+/* Auth pages: every tap target is at least 44px. */
+.auth input {
+  min-height: 48px;
+}
+.auth .password-toggle {
+  min-width: 44px;
+  min-height: 44px;
+}
+.auth .footer a,
+.auth .wallet-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+.auth .wallet-link {
+  font-size: 13px;
+  color: var(--accent);
+}
+
 /*
  * Shared status / error message region (issue #45).
  *

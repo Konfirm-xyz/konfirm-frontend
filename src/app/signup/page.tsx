@@ -6,6 +6,7 @@ import Link from "next/link";
 import PasswordInput from "@/components/PasswordInput";
 import { apiFetch, apiPost } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
+import { STELLAR_NETWORK } from "@/lib/network";
 import ThemeToggle from "@/app/ThemeToggle";
 
 const SIGNUP_REDIRECT = "/new?welcome=verify-email";
@@ -110,7 +111,7 @@ function SignupForm() {
   if (checkingAuth) return null;
 
   return (
-    <div className="page-center">
+    <div className="page-center auth">
       <div className="card">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
@@ -195,10 +196,25 @@ function SignupForm() {
                 clearFieldError("address");
               }}
               aria-invalid={fieldErrors.address ? true : undefined}
-              aria-describedby={fieldErrors.address ? "address-error address-hint" : "address-hint"}
+              aria-describedby={fieldErrors.address ? "address-error address-hint wallet-help" : "address-hint wallet-help"}
             />
             {fieldErrors.address && <div id="address-error" className="hint" style={{ color: "var(--error)" }}>{fieldErrors.address}</div>}
             <div id="address-hint" className="hint">This is where your payments land — Konfirm never holds your funds.</div>
+            <div id="wallet-help" className="hint">
+              A Stellar address is your wallet&apos;s public ID: 56 characters starting with G. Never paste a secret
+              key (it starts with S).
+              {STELLAR_NETWORK !== "public" && (
+                <>
+                  {" "}
+                  Konfirm runs on Stellar testnet (test money only). No address yet? Install Freighter, create an
+                  account, switch its network to Testnet, then copy your address. Fund it with free test XLM so it can
+                  receive payments.
+                </>
+              )}
+            </div>
+            <a className="wallet-link" href="https://www.freighter.app/" target="_blank" rel="noopener noreferrer">
+              Get Freighter, now called Varial (official site)
+            </a>
           </div>
           <button type="submit" className="primary" disabled={submitting}>
             {submitting ? "Creating account…" : "Create account"}

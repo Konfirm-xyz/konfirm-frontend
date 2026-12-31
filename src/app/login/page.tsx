@@ -97,7 +97,7 @@ function LoginForm() {
   if (checkingAuth) return null;
 
   return (
-    <div className="page-center">
+    <div className="page-center auth">
       <div className="card">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm

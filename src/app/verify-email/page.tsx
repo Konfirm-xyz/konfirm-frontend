@@ -67,7 +67,7 @@ function VerifyEmail() {
   const canRetry = state === "network" || state === "rate_limited";
 
   return (
-    <div className="page-center">
+    <div className="page-center auth">
       <div className="card narrow">
         <div className="brand" style={{ marginBottom: 24 }}>
           <span className="mark">✓</span> Konfirm
