@@ -4,6 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, apiPatch } from "@/lib/api";
 import { useSessionFilter } from "@/lib/use-session-filter";
+import { formatUtcTimestamp } from "@/lib/format";
 
 type ListingStatus = "pending" | "approved" | "rejected";
 
@@ -23,10 +24,6 @@ interface Listing {
 
 const STATUS_OPTIONS: ListingStatus[] = ["pending", "approved", "rejected"];
 const FILTER_VALUES = ["", ...STATUS_OPTIONS] as const;
-
-function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "—";
-}
 
 export default function AdminBazaarPage() {
   const [listings, setListings] = useState<Listing[]>([]);
@@ -180,7 +177,7 @@ export default function AdminBazaarPage() {
                     <td>
                       <span className={`status-pill ${l.status}`}>{l.status}</span>
                     </td>
-                    <td>{formatDate(l.created_at)}</td>
+                    <td>{formatUtcTimestamp(l.created_at)}</td>
                     <td>
                       {l.status === "pending" && (
                         <div className="button-group">

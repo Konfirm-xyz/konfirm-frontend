@@ -10,6 +10,7 @@ import { isTerminalAuthFailure, shouldShowPollError } from "@/lib/poll";
 import FeeSettlement from "@/components/fee-settlement";
 import { receivedAmount } from "@/lib/payment-amount";
 import ThemeToggle from "@/app/ThemeToggle";
+import { formatDateTime } from "@/lib/date";
 
 type PaymentStatus = "paid" | "held" | "refunded" | "disputed";
 
@@ -378,7 +379,7 @@ function ActivityContent() {
                       {p.flag_reason ? HOLD_REASON_TEXT[p.flag_reason] ?? HOLD_FALLBACK : HOLD_FALLBACK}
                     </span>
                   )}
-                  <span className="payment-time">{new Date(p.created_at).toLocaleString()}</span>
+                  <span className="payment-time">{formatDateTime(p.created_at)}</span>
                 </button>
                 {expandedId === p.id && (
                   <div id={`payment-${p.id}`} className="payment-detail">

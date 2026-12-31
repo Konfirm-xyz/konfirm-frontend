@@ -16,10 +16,6 @@ interface ReferralRow {
   activated: boolean;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString();
-}
-
 const PAGE_SIZE = 50;
 
 export default function AdminReferralsPage() {

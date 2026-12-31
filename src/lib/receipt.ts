@@ -105,31 +105,6 @@ export function clearReceipt(linkId: string): void {
   }
 }
 
-/**
- * Unambiguous date + time with an explicit zone, e.g. "30 Dec 2026, 14:05 UTC"
- * (en-GB) or "Dec 30, 2026, 14:05 UTC" (en). Month is always spelled, the
- * clock is 24h, and the zone name is always printed.
- */
-export function formatReceiptTime(iso: string, locale: string, timeZone?: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const opts: Intl.DateTimeFormatOptions = {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZoneName: "short",
-    ...(timeZone ? { timeZone } : {}),
-  };
-  try {
-    return new Intl.DateTimeFormat(locale, opts).format(d);
-  } catch {
-    return new Intl.DateTimeFormat("en", opts).format(d);
-  }
-}
-
 /** "117b1d…b356c" — enough to match against an explorer, short enough to read. */
 export function shortHash(hash: string): string {
   return hash.length > 14 ? `${hash.slice(0, 6)}…${hash.slice(-5)}` : hash;

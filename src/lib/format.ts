@@ -1,3 +1,5 @@
+import { formatDateTime } from "./date";
+
 /**
  * Shared money-formatting helpers.
  *
@@ -114,9 +116,8 @@ export function maskEmail(email: string | null | undefined): string {
  */
 export function formatUtcTimestamp(iso: string | null): string {
   if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return `${date.toLocaleString(undefined, { timeZone: "UTC" })} UTC`;
+  if (Number.isNaN(new Date(iso).getTime())) return "—";
+  return formatDateTime(iso, "en", "UTC");
 }
 
 /**

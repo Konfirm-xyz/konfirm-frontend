@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import { formatAmount, maskEmail } from '@/lib/format';
 import ThemeToggle from "@/app/ThemeToggle";
+import { formatDateTime } from "@/lib/date";
 
 interface Referral {
   id: string;
@@ -29,12 +30,6 @@ interface ReferralsResponse {
   referrals: Referral[];
   total_earned: number;
   asset_code: string;
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
 }
 
 function promoLabel(promo: Pick<Promo, 'feeBps'>): string {
@@ -204,7 +199,7 @@ export default function ReferralsPage() {
                     </div>
                     <div>{maskEmail(referral.referred_email)}</div>
                     <div className="from">
-                      {referral.status} · {formatDate(referral.createdAt)}
+                      {referral.status} · {formatDateTime(referral.createdAt)}
                     </div>
                   </div>
                 </li>

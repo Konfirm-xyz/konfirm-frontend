@@ -5,6 +5,7 @@ import freighterApi from "@stellar/freighter-api";
 import qrcode from "qrcode-generator";
 import { API_BASE } from "@/lib/api";
 import { useCheckoutMessages, useLocale } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/date";
 import {
   addDecimals,
   classifyLinkLoadFailure,
@@ -25,7 +26,6 @@ import { formatAmount } from "@/lib/format";
 import { NETWORK_PASSPHRASE, STELLAR_NETWORK } from "@/lib/network";
 import {
   clearReceipt,
-  formatReceiptTime,
   loadReceipt,
   saveReceipt,
   shortHash,
@@ -822,7 +822,7 @@ export default function CheckoutClient({ params }: { params: Promise<{ linkId: s
                 <div>
                   <dt>{t("receiptWhen")}</dt>
                   <dd>
-                    <time dateTime={receipt.paid_at}>{formatReceiptTime(receipt.paid_at, locale)}</time>
+                    <time dateTime={receipt.paid_at}>{formatDateTime(receipt.paid_at, locale)}</time>
                   </dd>
                 </div>
                 {receipt.reference && (

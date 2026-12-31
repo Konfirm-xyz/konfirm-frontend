@@ -3,6 +3,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { formatUtcDay } from "@/lib/date";
 
 interface Summary {
   payment_count: number;
@@ -17,10 +18,6 @@ interface DailyRow {
 
 function formatUsdc(amount: string): string {
   return `$${Number(amount).toFixed(2)}`;
-}
-
-function formatDay(iso: string): string {
-  return `${new Date(iso).toLocaleDateString(undefined, { timeZone: "UTC" })} UTC`;
 }
 
 // Client-side CSV export from the already-loaded daily rows (#20).
@@ -112,7 +109,7 @@ export default function AdminFeeRevenuePage() {
                   <tbody>
                     {daily.map((row) => (
                       <tr key={row.day}>
-                        <td>{formatDay(row.day)}</td>
+                        <td>{formatUtcDay(row.day)}</td>
                         <td className="mono">{row.payment_count}</td>
                         <td className="mono">{formatUsdc(row.fee_usdc)}</td>
                       </tr>

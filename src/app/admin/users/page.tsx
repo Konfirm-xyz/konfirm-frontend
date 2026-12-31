@@ -15,10 +15,6 @@ interface UserRow {
   disputed_count: string;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString();
-}
-
 const PAGE_SIZE = 50;
 
 export default function AdminUsersPage() {

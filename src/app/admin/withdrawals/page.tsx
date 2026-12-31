@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { explorerTxUrl } from "@/lib/stellar-explorer";
+import { formatUtcTimestamp } from "@/lib/format";
 
 interface WithdrawalRow {
   id: string;
@@ -92,7 +93,7 @@ export default function AdminWithdrawalsPage() {
                     )}
                   </td>
                   <td className="p-3 text-xs text-muted-foreground">
-                    {new Date(a.created_at).toLocaleString()}
+                    {formatUtcTimestamp(a.created_at)}
                   </td>
                 </tr>
               ))}

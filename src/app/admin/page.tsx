@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { apiGet } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatUtcTimestamp } from "@/lib/format";
 
 // Matches AdminStatsService.AdminStats exactly (konfirm-backend
 // src/admin/admin-stats.service.ts) — every number here is a real Postgres
@@ -16,12 +16,6 @@ interface AdminStats {
   reconciler: { cursor: string | null; updated_at: string | null; stale: boolean; stale_after_minutes: number };
   withdrawals: { open_count: number };
   facilitator: { halted_at: string | null; halt_reason: string | null };
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
 }
 
 function dayLabel(date: string): string {
@@ -167,7 +161,7 @@ export default function AdminPage() {
           <div className="stat-card">
             <div className="stat-label">Reconciler last moved</div>
             <div className="stat-value" style={{ fontSize: 15 }}>
-              {stats.reconciler.updated_at ? formatDate(stats.reconciler.updated_at) : "—"}
+              {stats.reconciler.updated_at ? formatUtcTimestamp(stats.reconciler.updated_at) : "—"}
             </div>
           </div>
         </div>

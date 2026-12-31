@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { apiGet, apiPost } from '@/lib/api';
 import { formatAmount } from '@/lib/format';
 import ThemeToggle from "@/app/ThemeToggle";
+import { formatDateTime } from "@/lib/date";
 
 // Shape returned by GET /links/mine (see links.service.ts's listForMerchant
 // query) — snake_case, amount_usdc as a string, no `url` (built client-side
@@ -20,12 +21,6 @@ interface LinkRecord {
 }
 
 type PaymentLink = LinkRecord & { url: string };
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
-}
 
 export default function LinksPage() {
   const [links, setLinks] = useState<PaymentLink[]>([]);
@@ -152,7 +147,7 @@ export default function LinksPage() {
                   <div className="amount" style={{ fontSize: 16 }}>{formatAmount(link.amount_usdc ?? 0, link.currency ?? "")}</div>
                   {link.description && <div>{link.description}</div>}
                   <div className="from">
-                    Created {formatDate(link.created_at)}
+                    Created {formatDateTime(link.created_at)}
                     {!link.active && (
                       <span className="status-pill inactive" style={{ marginLeft: 8 }}>
                         Inactive

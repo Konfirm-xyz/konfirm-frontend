@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   clearReceipt,
-  formatReceiptTime,
   loadReceipt,
   parseReceipt,
   receiptStorageKey,
@@ -80,23 +79,6 @@ describe("load/save/clear", () => {
     sessionStorage.setItem(receiptStorageKey(LINK), "{oops");
     expect(loadReceipt(LINK)).toBeNull();
     expect(sessionStorage.getItem(receiptStorageKey(LINK))).toBeNull();
-  });
-});
-
-describe("formatReceiptTime", () => {
-  it("prints an unambiguous date, 24h time and the zone", () => {
-    expect(formatReceiptTime(GOOD.paid_at, "en-GB", "UTC")).toBe("30 Dec 2026, 14:05 UTC");
-  });
-
-  it("spells the month in every locale (no 12/30 vs 30/12 ambiguity)", () => {
-    const out = formatReceiptTime(GOOD.paid_at, "en", "UTC");
-    expect(out).toMatch(/Dec/);
-    expect(out).toMatch(/14:05/);
-    expect(out).toMatch(/UTC/);
-  });
-
-  it("returns the raw value for an invalid date rather than 'Invalid Date'", () => {
-    expect(formatReceiptTime("nope", "en", "UTC")).toBe("nope");
   });
 });
 
