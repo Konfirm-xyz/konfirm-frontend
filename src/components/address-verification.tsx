@@ -71,7 +71,14 @@ export default function AddressVerification({
 
       setStatus({ text: "Checking the signature…", error: false });
       const result = await apiPost("/merchants/me/address-verify", { message, signature });
-      if (!result.ok) throw new Shown(result.message);
+      if (!result.ok) {
+        // The selected account already matched, so a signature mismatch here
+        // points at a wallet build that signs messages in an older format.
+        if (result.status === 400 && /signature does not match/i.test(result.message)) {
+          throw new Shown("Your wallet's signature wasn't accepted. Update Freighter (Varial) to the latest version and try again.");
+        }
+        throw new Shown(result.message);
+      }
 
       setDone(true);
       onVerified?.();

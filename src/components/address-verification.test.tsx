@@ -97,6 +97,17 @@ describe("AddressVerification", () => {
     expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("address-verify"), expect.anything());
   });
 
+  it("suggests a wallet update when the right account's signature is refused", async () => {
+    wallet.signMessage.mockResolvedValue({ signedMessage: SIGNATURE, signerAddress: ADDRESS });
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith("/merchants/me/address-challenge")) return Promise.resolve(jsonResponse({ message: MESSAGE, address: ADDRESS }, 201));
+      return Promise.resolve(jsonResponse({ message: "the signature does not match this payout address — sign with the payout account" }, 400));
+    });
+    render(<AddressVerification address={ADDRESS} verified={false} />);
+    await userEvent.click(screen.getByRole("button", { name: /verify with wallet/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/update freighter \(varial\)/i);
+  });
+
   it("shows the backend's reason when verification is refused", async () => {
     wallet.signMessage.mockResolvedValue({ signedMessage: SIGNATURE, signerAddress: ADDRESS });
     fetchMock.mockImplementation((url: string) => {
