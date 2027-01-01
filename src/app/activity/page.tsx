@@ -8,6 +8,7 @@ import { useRequireAuth, broadcastLogout } from "@/lib/useAuth";
 import { formatAmount } from "@/lib/format";
 import { isTerminalAuthFailure, shouldShowPollError } from "@/lib/poll";
 import FeeSettlement from "@/components/fee-settlement";
+import AddressVerification from "@/components/address-verification";
 import { receivedAmount } from "@/lib/payment-amount";
 import ThemeToggle from "@/app/ThemeToggle";
 import { formatDateTime } from "@/lib/date";
@@ -68,6 +69,7 @@ const POLL_FAILURE_THRESHOLD = 2;
 interface Merchant {
   name: string;
   stellar_base_address: string | null;
+  address_verified?: boolean;
 }
 
 // The dashboard is only ever the logged-in merchant's own data. There's no
@@ -403,6 +405,10 @@ function ActivityContent() {
       </div>
 
       {pending && <div className="empty">A payment is pending confirmation…</div>}
+
+      {showNav && merchant?.stellar_base_address && (
+        <AddressVerification address={merchant.stellar_base_address} verified={merchant.address_verified === true} />
+      )}
 
       {hasAddress && merchant?.stellar_base_address && (
         <FeeSettlement address={merchant.stellar_base_address} />
